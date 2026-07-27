@@ -1,0 +1,3 @@
+-- Deliberately empty.
+-- Professional history, projects, testimonials, metrics, and personal details
+-- must only be added through /studio after they have been supplied and approved.

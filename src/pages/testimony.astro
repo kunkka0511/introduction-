@@ -1,0 +1,701 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { identity, testimony } from '../data/site';
+
+const articleData = {
+  '@context': 'https://schema.org',
+  '@type': 'Article',
+  headline: 'Missionary Testimony',
+  description:
+    'The missionary testimony of Duvchindorj Onolt, a 64th Batch missionary who served with the 1000 Missionary Movement in Bohol, Philippines.',
+  author: {
+    '@type': 'Person',
+    name: identity.name,
+  },
+  image: new URL('/images/project3.jpeg', Astro.url.origin).toString(),
+  mainEntityOfPage: Astro.url.toString(),
+};
+---
+
+<BaseLayout
+  title={`Missionary Testimony | ${identity.name}`}
+  description="The missionary testimony of Duvchindorj Onolt, a 64th Batch missionary who served with the 1000 Missionary Movement in Bohol, Philippines."
+  canonicalPath="/testimony"
+  image="/images/project3.jpeg"
+  type="article"
+  structuredData={articleData}
+>
+  <main id="main-content" class="testimony-page">
+    <header class="testimony-hero">
+      <div class="testimony-hero__top">
+        <a href="/#testimony">← Back to portfolio</a>
+        <span>{testimony.label}</span>
+      </div>
+      <div class="testimony-hero__copy">
+        <p class="eyebrow">{testimony.label}</p>
+        <h1>This field taught me what it means to <em>live for the gospel.</em></h1>
+        <dl>
+          <div><dt>Name</dt><dd>{identity.name}</dd></div>
+          <div><dt>Batch</dt><dd>64th Batch Missionary</dd></div>
+          <div><dt>Location</dt><dd>Fatima Church · Bohol, Philippines</dd></div>
+          <div><dt>Duration</dt><dd>Nine months</dd></div>
+        </dl>
+      </div>
+      <figure class="testimony-hero__image">
+        <img
+          src="/images/project3.jpeg"
+          alt="Duvchindorj Onolt during missionary service in Bohol, Philippines"
+          width="1440"
+          height="960"
+          loading="eager"
+          decoding="async"
+          fetchpriority="high"
+        />
+        <figcaption>1000 Missionary Movement · Bohol, Philippines</figcaption>
+      </figure>
+    </header>
+
+    <article class="testimony-story">
+      <section class="story-section story-section--intro" aria-labelledby="background-heading">
+        <div class="story-section__index">
+          <span>01</span>
+          <span>Background</span>
+        </div>
+        <div>
+          <h2 id="background-heading">From a Mongolian herding family</h2>
+          <p>
+            My parents, like many generations before them, are herders. I grew up close to nature
+            and experienced a simple, healthy way of life. Mongolia’s seasonal nomadic life asks
+            families to move with their animals in search of new pasture and to face severe weather
+            with endurance, responsibility, hospitality, and care for what has been entrusted to them.
+          </p>
+          <p>
+            I did not grow up in a Christian family. Looking back, I am grateful that my early life
+            taught me patience and attentiveness—qualities that later became important in the mission field.
+          </p>
+        </div>
+      </section>
+
+      <section class="story-section story-section--navy" aria-labelledby="field-heading">
+        <div class="story-section__index">
+          <span>02</span>
+          <span>The mission field</span>
+        </div>
+        <div>
+          <h2 id="field-heading">Learning to depend on God</h2>
+          <p>
+            As a 64th Batch missionary with the 1000 Missionary Movement, I was assigned to Bohol,
+            Philippines. The experience took me far from my home, language, and culture, and taught
+            me to depend more fully on God.
+          </p>
+          <p>
+            During one month of service, our first mission area was about 30 minutes from our base.
+            Distance and limited transportation made the work difficult, so for two nights we slept
+            near a basketball court to remain close to the community and continue our visitations the
+            following day.
+          </p>
+          <p>
+            What first looked like a challenge became an opportunity. Families welcomed us into their
+            homes, and sharing breakfast, lunch, and dinner opened space for deeper conversations about
+            life, faith, and God.
+          </p>
+        </div>
+      </section>
+
+      <figure class="story-image story-image--wide">
+        <img
+          src="/images/project3-detail-1.jpeg"
+          alt="Missionaries and community members gathered during service in Bohol"
+          width="4032"
+          height="3024"
+          loading="lazy"
+          decoding="async"
+        />
+        <figcaption>Serving and building relationships with the community in Bohol.</figcaption>
+      </figure>
+
+      <section class="story-section" aria-labelledby="seeds-heading">
+        <div class="story-section__index">
+          <span>03</span>
+          <span>Planting seeds</span>
+        </div>
+        <div>
+          <h2 id="seeds-heading">Faithfulness without immediate results</h2>
+          <p>
+            No one was baptized during that first period of outreach. I learned that mission work
+            cannot be measured only by immediate, visible results. Our responsibility was to build
+            trust, serve faithfully, and plant seeds that God could grow in His time.
+          </p>
+          <p>
+            The support of the local pastor encouraged us to continue. I also realized that sharing
+            faith with others begins with knowing God personally and allowing His love to shape how
+            we treat people.
+          </p>
+        </div>
+      </section>
+
+      <section class="story-section story-section--warm" aria-labelledby="fatima-heading">
+        <div class="story-section__index">
+          <span>04</span>
+          <span>Fatima Church</span>
+        </div>
+        <div>
+          <h2 id="fatima-heading">The whole church serving together</h2>
+          <p>
+            Our second outreach took place at Fatima Church, the church to which we had been assigned.
+            This time, the missionaries did not work alone. Young people and adults from the church
+            joined us in visiting homes, building relationships, sharing health principles, praying
+            with families, and reaching the community together.
+          </p>
+          <p>
+            New people became connected to the church and meaningful spiritual relationships began to
+            grow. Seeing different generations serve side by side taught me that mission belongs to the
+            whole church, and that a community becomes stronger when people serve together.
+          </p>
+        </div>
+      </section>
+
+      <section class="featured-story" aria-labelledby="care-heading">
+        <div class="featured-story__image">
+          <img
+            src="/images/project3-detail-6.jpeg"
+            alt="A moment from community outreach during missionary service in Bohol"
+            width="2048"
+            height="2731"
+            loading="lazy"
+            decoding="async"
+          />
+        </div>
+        <div class="featured-story__copy">
+          <p class="eyebrow">A moment I carry with me</p>
+          <h2 id="care-heading">A simple act of care</h2>
+          <p>
+            During a home visitation, I met an older man and offered him a free foot massage as part
+            of our health ministry. Surprised, he asked if it was really free. When I said yes, he
+            asked me in his language to follow him.
+          </p>
+          <p>
+            He led me to his home, where his wife was lying down because she was not feeling well.
+            I gave her a foot massage and called my mission partner. Together, we checked her blood
+            pressure, shared basic health advice, and prayed with the couple.
+          </p>
+          <p>
+            I could not fully understand their language, but I saw tears in the man’s eyes. In that
+            moment, I understood that compassion can communicate beyond words. I thanked God for
+            sending us to that home, and the couple became part of our spiritual family.
+          </p>
+          <blockquote>
+            “Compassion can communicate even when words cannot.”
+          </blockquote>
+        </div>
+      </section>
+
+      <div class="story-gallery" aria-label="Photographs from missionary service">
+        <figure>
+          <img
+            src="/images/project3-detail-2.jpeg"
+            alt="Mission volunteers working together in Bohol"
+            width="960"
+            height="640"
+            loading="lazy"
+            decoding="async"
+          />
+        </figure>
+        <figure>
+          <img
+            src="/images/project3-detail-7.jpeg"
+            alt="Missionaries and local community members sharing time together"
+            width="2731"
+            height="2048"
+            loading="lazy"
+            decoding="async"
+          />
+        </figure>
+      </div>
+
+      <section class="learning-section" aria-labelledby="learning-heading">
+        <div>
+          <p class="eyebrow">What the field taught me</p>
+          <h2 id="learning-heading">Lessons I want to carry forward</h2>
+        </div>
+        <ol>
+          {testimony.lessons.map((lesson, index) => (
+            <li><span>{String(index + 1).padStart(2, '0')}</span><strong>{lesson}</strong></li>
+          ))}
+        </ol>
+      </section>
+
+      <section class="service-section" aria-labelledby="service-heading">
+        <div>
+          <p class="eyebrow">How I hope to serve now</p>
+          <h2 id="service-heading">Ready to help with what I have</h2>
+          <p>
+            I hope to continue serving through practical work, communication, and technology. I do
+            not have every answer, but I am willing to learn, work with a team, cross cultural
+            barriers, and go where help is needed.
+          </p>
+        </div>
+        <ul>
+          {testimony.serviceAreas.map((area) => <li>{area}</li>)}
+        </ul>
+      </section>
+
+      <section class="closing-statement" aria-labelledby="closing-heading">
+        <p class="eyebrow">Ready to be sent</p>
+        <h2 id="closing-heading">{testimony.closing}</h2>
+        <p>— {identity.name}, 64th Batch Missionary</p>
+      </section>
+    </article>
+
+    <section class="testimony-contact" aria-labelledby="contact-heading">
+      <p class="eyebrow">Faith · service · useful work</p>
+      <h2 id="contact-heading">Let’s serve with purpose.</h2>
+      <div>
+        <a class="button-link" href={`mailto:${identity.email}`}>Contact me <span>↗</span></a>
+        {identity.resumeUrl && <a class="button-link" href={identity.resumeUrl}>Download résumé <span>↓</span></a>}
+        <a class="button-link" href="/">Return to portfolio <span>→</span></a>
+      </div>
+    </section>
+  </main>
+</BaseLayout>
+
+<style>
+  .testimony-page {
+    background: #f1eee8;
+    color: #101727;
+  }
+
+  .testimony-hero {
+    display: grid;
+    grid-template-columns: minmax(22rem, 0.86fr) minmax(28rem, 1.14fr);
+    gap: 1rem clamp(2rem, 6vw, 7rem);
+    min-height: 100svh;
+    padding: calc(var(--nav-height) + 1rem) var(--gutter) 3rem;
+  }
+
+  .testimony-hero__top {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: space-between;
+    align-self: start;
+    padding: 0.9rem 0;
+    border-top: 1px solid rgba(16, 23, 39, 0.28);
+    border-bottom: 1px solid rgba(16, 23, 39, 0.28);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .testimony-hero__copy {
+    align-self: center;
+  }
+
+  .testimony-hero h1 {
+    max-width: 11ch;
+    margin: 1.4rem 0 2rem;
+    font-family: var(--display);
+    font-size: clamp(4rem, 7.4vw, 8.5rem);
+    font-weight: 800;
+    letter-spacing: -0.075em;
+    line-height: 0.8;
+    text-transform: uppercase;
+  }
+
+  .testimony-hero h1 em {
+    color: #b75a32;
+    font-family: var(--serif);
+    font-weight: 400;
+    text-transform: none;
+  }
+
+  .testimony-hero dl {
+    margin: 0;
+    border-top: 1px solid rgba(16, 23, 39, 0.25);
+  }
+
+  .testimony-hero dl div {
+    display: grid;
+    grid-template-columns: 6rem 1fr;
+    gap: 1rem;
+    padding: 0.65rem 0;
+    border-bottom: 1px solid rgba(16, 23, 39, 0.18);
+    font-size: 0.72rem;
+  }
+
+  .testimony-hero dt {
+    color: rgba(16, 23, 39, 0.58);
+    text-transform: uppercase;
+  }
+
+  .testimony-hero dd {
+    margin: 0;
+  }
+
+  .testimony-hero__image {
+    position: relative;
+    align-self: center;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    background: #d1cac0;
+  }
+
+  .testimony-hero__image::after {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, transparent 62%, rgba(16, 23, 39, 0.62));
+    content: "";
+  }
+
+  .testimony-hero__image img,
+  .story-image img,
+  .featured-story__image img,
+  .story-gallery img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .testimony-hero__image figcaption {
+    position: absolute;
+    z-index: 1;
+    right: 1rem;
+    bottom: 1rem;
+    left: 1rem;
+    color: white;
+    font-size: 0.66rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .testimony-story {
+    display: grid;
+    gap: 0;
+  }
+
+  .story-section {
+    display: grid;
+    grid-template-columns: minmax(10rem, 0.35fr) minmax(22rem, 1fr);
+    gap: 3rem;
+    padding: clamp(5rem, 10vw, 10rem) max(var(--gutter), calc((100vw - 82rem) / 2));
+    border-top: 1px solid rgba(16, 23, 39, 0.18);
+  }
+
+  .story-section__index {
+    display: grid;
+    align-content: start;
+    gap: 0.5rem;
+    color: rgba(16, 23, 39, 0.58);
+    font-size: 0.66rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .story-section__index span:first-child {
+    color: #b75a32;
+  }
+
+  .story-section h2,
+  .featured-story h2,
+  .learning-section h2,
+  .service-section h2 {
+    max-width: 15ch;
+    margin-bottom: 2rem;
+    font-family: var(--serif);
+    font-size: clamp(2.6rem, 5.3vw, 6.2rem);
+    font-weight: 400;
+    letter-spacing: -0.045em;
+    line-height: 0.96;
+  }
+
+  .story-section p,
+  .featured-story__copy > p,
+  .service-section > div > p {
+    max-width: 70ch;
+    color: rgba(16, 23, 39, 0.74);
+    font-size: clamp(1rem, 1.25vw, 1.16rem);
+    line-height: 1.75;
+  }
+
+  .story-section p + p,
+  .featured-story__copy > p + p {
+    margin-top: 1.1rem;
+  }
+
+  .story-section--navy {
+    background: #101727;
+    color: #f1eee8;
+  }
+
+  .story-section--navy .story-section__index,
+  .story-section--navy p {
+    color: rgba(241, 238, 232, 0.7);
+  }
+
+  .story-section--warm {
+    background: #ded3c4;
+  }
+
+  .story-image {
+    position: relative;
+    margin: 0;
+    background: #cbc4b9;
+  }
+
+  .story-image--wide {
+    height: min(78svh, 56rem);
+  }
+
+  .story-image figcaption {
+    position: absolute;
+    right: var(--gutter);
+    bottom: 1rem;
+    max-width: 28rem;
+    padding: 0.6rem 0.8rem;
+    background: rgba(16, 23, 39, 0.86);
+    color: white;
+    font-size: 0.68rem;
+  }
+
+  .featured-story {
+    display: grid;
+    grid-template-columns: minmax(20rem, 0.8fr) minmax(24rem, 1.2fr);
+    background: #101727;
+    color: #f1eee8;
+  }
+
+  .featured-story__image {
+    min-height: 50rem;
+  }
+
+  .featured-story__copy {
+    align-self: center;
+    padding: clamp(4rem, 8vw, 8rem);
+  }
+
+  .featured-story__copy .eyebrow {
+    color: #e09664;
+  }
+
+  .featured-story__copy > p {
+    color: rgba(241, 238, 232, 0.74);
+  }
+
+  .featured-story blockquote {
+    max-width: 25ch;
+    margin: 2.5rem 0 0;
+    padding-top: 1.5rem;
+    border-top: 1px solid rgba(241, 238, 232, 0.28);
+    font-family: var(--serif);
+    font-size: clamp(1.5rem, 2.7vw, 2.8rem);
+    line-height: 1.12;
+  }
+
+  .story-gallery {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--gutter);
+    padding: var(--gutter);
+    background: #101727;
+  }
+
+  .story-gallery figure {
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+  }
+
+  .learning-section,
+  .service-section {
+    display: grid;
+    grid-template-columns: 0.82fr 1.18fr;
+    gap: clamp(3rem, 8vw, 9rem);
+    padding: clamp(6rem, 11vw, 11rem) max(var(--gutter), calc((100vw - 82rem) / 2));
+  }
+
+  .learning-section ol,
+  .service-section ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .learning-section li {
+    display: grid;
+    grid-template-columns: 3rem 1fr;
+    gap: 1rem;
+    padding: 1.1rem 0;
+    border-top: 1px solid rgba(16, 23, 39, 0.22);
+  }
+
+  .learning-section li:last-child {
+    border-bottom: 1px solid rgba(16, 23, 39, 0.22);
+  }
+
+  .learning-section li span {
+    color: #b75a32;
+    font-size: 0.68rem;
+  }
+
+  .learning-section li strong {
+    font-family: var(--serif);
+    font-size: clamp(1.25rem, 2vw, 2rem);
+    font-weight: 400;
+  }
+
+  .service-section {
+    background: #ded3c4;
+  }
+
+  .service-section ul {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    align-content: start;
+    border-top: 1px solid rgba(16, 23, 39, 0.24);
+  }
+
+  .service-section li {
+    min-height: 5rem;
+    padding: 1rem;
+    border-right: 1px solid rgba(16, 23, 39, 0.2);
+    border-bottom: 1px solid rgba(16, 23, 39, 0.2);
+    font-size: 0.86rem;
+  }
+
+  .closing-statement {
+    padding: clamp(6rem, 12vw, 13rem) var(--gutter);
+    background: #101727;
+    color: #f1eee8;
+    text-align: center;
+  }
+
+  .closing-statement .eyebrow {
+    color: #e09664;
+  }
+
+  .closing-statement h2 {
+    max-width: 30ch;
+    margin: 2rem auto;
+    font-family: var(--serif);
+    font-size: clamp(2.2rem, 5vw, 5.7rem);
+    font-weight: 400;
+    letter-spacing: -0.04em;
+    line-height: 1.02;
+  }
+
+  .closing-statement > p:last-child {
+    color: rgba(241, 238, 232, 0.6);
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .testimony-contact {
+    padding: clamp(5rem, 9vw, 9rem) var(--gutter);
+    background: #c96f3c;
+    color: #101727;
+  }
+
+  .testimony-contact h2 {
+    margin: 1rem 0 2.5rem;
+    font-family: var(--display);
+    font-size: clamp(4rem, 10vw, 11rem);
+    font-weight: 800;
+    letter-spacing: -0.075em;
+    line-height: 0.78;
+    text-transform: uppercase;
+  }
+
+  .testimony-contact > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .testimony-contact .button-link {
+    border-color: rgba(16, 23, 39, 0.48);
+    color: #101727;
+  }
+
+  .testimony-contact .button-link:hover {
+    background: #101727;
+    color: #f1eee8;
+  }
+
+  @media (max-width: 900px) {
+    .testimony-hero,
+    .story-section,
+    .featured-story,
+    .learning-section,
+    .service-section {
+      grid-template-columns: 1fr;
+    }
+
+    .testimony-hero {
+      padding-top: calc(var(--nav-height) + 1rem);
+    }
+
+    .testimony-hero__image {
+      width: 100%;
+    }
+
+    .featured-story__image {
+      min-height: 60svh;
+    }
+
+    .service-section ul {
+      margin-top: 1rem;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .testimony-hero {
+      min-height: auto;
+      padding-right: 1rem;
+      padding-bottom: 5rem;
+      padding-left: 1rem;
+    }
+
+    .testimony-hero__top span {
+      display: none;
+    }
+
+    .testimony-hero h1 {
+      font-size: clamp(3.8rem, 19vw, 6rem);
+    }
+
+    .story-section,
+    .learning-section,
+    .service-section {
+      gap: 2rem;
+      padding-right: 1rem;
+      padding-left: 1rem;
+    }
+
+    .story-image--wide {
+      height: 58svh;
+    }
+
+    .featured-story__image {
+      min-height: 70svh;
+    }
+
+    .featured-story__copy {
+      padding: 4rem 1rem;
+    }
+
+    .story-gallery {
+      grid-template-columns: 1fr;
+      padding: 1rem;
+    }
+
+    .service-section ul {
+      grid-template-columns: 1fr;
+    }
+
+    .testimony-contact {
+      padding-right: 1rem;
+      padding-left: 1rem;
+    }
+  }
+</style>

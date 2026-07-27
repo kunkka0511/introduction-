@@ -1,0 +1,176 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import MediaFrame from '../components/MediaFrame.astro';
+import { identity, portfolioGallery } from '../data/site';
+import { getSupabaseServer } from '../lib/supabase/server';
+import { getPublishedGallery, getSignedMediaUrl } from '../lib/supabase/queries';
+
+const page = Math.max(1, Number(Astro.url.searchParams.get('page') ?? '1') || 1);
+const supabase = getSupabaseServer(Astro.cookies, Astro.request);
+let gallery = portfolioGallery;
+let hasMore = false;
+
+if (supabase) {
+  try {
+    const result = await getPublishedGallery(supabase, 'archive', page);
+    if (result.gallery) {
+      gallery = result.gallery;
+      hasMore = result.hasMore;
+    }
+  } catch {
+    // Keep the authored gallery available during a transient backend failure.
+  }
+}
+
+const mediaUrls = await Promise.all(gallery.media.map((media) => {
+  if (media.storageBucket === 'public') return media.storagePath;
+  return supabase ? getSignedMediaUrl(supabase, media) : null;
+}));
+---
+
+<BaseLayout
+  title={`${gallery.title} — ${identity.name}`}
+  description={gallery.description}
+  canonicalPath="/gallery"
+>
+  <main id="main-content" class="archive">
+    <header class="archive-hero">
+      <p class="eyebrow">Visual archive / {String(gallery.media.length).padStart(2, '0')}</p>
+      <h1>{gallery.title}</h1>
+      <div>
+        <p>{gallery.description}</p>
+        <span class="archive-note">Bohol, Philippines · Ulaanbaatar, Mongolia</span>
+      </div>
+    </header>
+
+    <section class="archive-grid" aria-label="Gallery media">
+      {
+        gallery.media.map((media, index) => (
+          <article class:list={['archive-item', `archive-item--${index % 5}`]}>
+            <MediaFrame media={media} src={mediaUrls[index]} priority={index < 2} />
+            <div><span>{String((page - 1) * 24 + index + 1).padStart(3, '0')}</span><span>{media.category}</span></div>
+          </article>
+        ))
+      }
+    </section>
+
+    <nav class="archive-pagination" aria-label="Gallery pages">
+      {page > 1 && <a class="button-link" href={`/gallery?page=${page - 1}`}>← Previous</a>}
+      {hasMore && <a class="button-link" href={`/gallery?page=${page + 1}`}>Next 24 →</a>}
+    </nav>
+  </main>
+</BaseLayout>
+
+<style>
+  .archive {
+    padding: var(--nav-height) var(--gutter) 5rem;
+  }
+
+  .archive-hero {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+    align-items: end;
+    min-height: 76svh;
+    padding: 4rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .archive-hero .eyebrow {
+    grid-column: 1 / -1;
+    align-self: start;
+  }
+
+  .archive-hero h1 {
+    max-width: 9ch;
+    font-family: var(--display);
+    font-size: clamp(4.4rem, 12vw, 12rem);
+    font-weight: 800;
+    letter-spacing: -0.08em;
+    line-height: 0.76;
+    overflow-wrap: anywhere;
+    text-transform: uppercase;
+  }
+
+  .archive-hero > div {
+    display: grid;
+    gap: 2rem;
+    justify-items: start;
+  }
+
+  .archive-note {
+    color: var(--accent);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .archive-hero > div p {
+    max-width: 36ch;
+    font-family: var(--serif);
+    font-size: clamp(1.4rem, 2.5vw, 2.8rem);
+    line-height: 1.1;
+  }
+
+  .archive-grid {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: clamp(1rem, 2vw, 2rem);
+    padding: 4rem 0;
+  }
+
+  .archive-item {
+    grid-column: span 4;
+  }
+
+  .archive-item--1,
+  .archive-item--4 {
+    grid-column: span 5;
+  }
+
+  .archive-item--2 {
+    grid-column: span 3;
+    align-self: end;
+  }
+
+  .archive-item > div {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.6rem 0;
+    color: var(--paper-muted);
+    font-size: 0.64rem;
+    text-transform: uppercase;
+  }
+
+  .archive-pagination {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--line);
+  }
+
+  @media (max-width: 800px) {
+    .archive-hero {
+      grid-template-columns: 1fr;
+    }
+
+    .archive-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    .archive-item,
+    .archive-item--1,
+    .archive-item--2,
+    .archive-item--4 {
+      grid-column: span 1;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .archive-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

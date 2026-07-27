@@ -1,0 +1,409 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import MediaFrame from '../../components/MediaFrame.astro';
+import { identity, portfolioProjects } from '../../data/site';
+import { getSupabaseServer } from '../../lib/supabase/server';
+import { getPublishedProject, getPublishedProjects, getSignedMediaUrl } from '../../lib/supabase/queries';
+
+const slug = Astro.params.slug ?? '';
+const supabase = getSupabaseServer(Astro.cookies, Astro.request);
+let project = portfolioProjects.find((item) => item.slug === slug) ?? null;
+let projectList = portfolioProjects;
+
+if (supabase) {
+  try {
+    project = await getPublishedProject(supabase, slug);
+    projectList = await getPublishedProjects(supabase);
+  } catch {
+    project = null;
+  }
+}
+
+if (!project) return Astro.redirect('/404');
+
+const currentIndex = projectList.findIndex((item) => item.slug === project?.slug);
+const previous = currentIndex > 0 ? projectList[currentIndex - 1] : projectList.at(-1);
+const next = currentIndex >= 0 && currentIndex < projectList.length - 1
+  ? projectList[currentIndex + 1]
+  : projectList[0];
+const imageUrls = await Promise.all(project.media.map((media) => {
+  if (media.storageBucket === 'public') return media.storagePath;
+  return supabase ? getSignedMediaUrl(supabase, media) : null;
+}));
+
+const creativeWork = {
+  '@context': 'https://schema.org',
+  '@type': 'CreativeWork',
+  name: project.title,
+  description: project.summary,
+  creator: { '@type': 'Person', name: identity.name },
+  dateCreated: project.year ? String(project.year) : undefined,
+  url: Astro.url.toString(),
+};
+---
+
+<BaseLayout
+  title={`${project.title} — ${identity.name}`}
+  description={project.summary}
+  canonicalPath={`/work/${project.slug}`}
+  type="article"
+  structuredData={creativeWork}
+>
+  <main id="main-content" class="case-study">
+    <header class="case-hero">
+      <div class="case-hero__top">
+        <a href="/#work">← Selected work</a>
+        <span>{project.category}</span>
+        <span>{project.year ?? 'Case study'}</span>
+      </div>
+      <div class="case-hero__title">
+        <span class="eyebrow">Case study / {String(currentIndex + 1).padStart(2, '0')}</span>
+        <h1>{project.title}</h1>
+      </div>
+      <div class="case-hero__summary">
+        <p>{project.summary}</p>
+        <dl>
+          <div><dt>Role</dt><dd>{project.role}</dd></div>
+          <div><dt>Stack</dt><dd>{project.technologies.join(', ')}</dd></div>
+          {project.clientName && <div><dt>Client</dt><dd>{project.clientName}</dd></div>}
+          <div><dt>Status</dt><dd>{project.confidentialityStatus}</dd></div>
+        </dl>
+      </div>
+    </header>
+
+    {project.media[0] && <MediaFrame media={project.media[0]} src={imageUrls[0]} priority />}
+
+    <section class="case-section">
+      <span>01 / Challenge</span>
+      <h2>The problem<br /><em>to solve.</em></h2>
+      <p>{project.challenge}</p>
+    </section>
+
+    <section class="case-section case-section--dark">
+      <span>02 / Process</span>
+      <h2>How the work<br /><em>took shape.</em></h2>
+      <p>{project.process}</p>
+    </section>
+
+    {
+      project.media.length > 1 && (
+        <section class="case-media-sequence" aria-label="Project image sequence">
+          {project.media.slice(1).map((media, index) => (
+            <MediaFrame media={media} src={imageUrls[index + 1]} />
+          ))}
+        </section>
+      )
+    }
+
+    <section class="case-outcome">
+      <div class="case-section">
+        <span>03 / Solution</span>
+        <h2>The resulting<br /><em>system.</em></h2>
+        <p>{project.solution}</p>
+      </div>
+      <div class="case-section">
+        <span>04 / Result</span>
+        <h2>What changed.</h2>
+        <p>{project.result}</p>
+        {
+          project.metrics.length > 0 && (
+            <dl class="metrics">
+              {project.metrics.map((metric) => <div><dt>{metric.label}</dt><dd>{metric.value}</dd></div>)}
+            </dl>
+          )
+        }
+      </div>
+    </section>
+
+    <section class="case-links">
+      {project.liveUrl && <a class="button-link" href={project.liveUrl}>Live project <span>↗</span></a>}
+      {project.repositoryUrl && <a class="button-link" href={project.repositoryUrl}>Public repository <span>↗</span></a>}
+      {!project.liveUrl && !project.repositoryUrl && <span class="case-links__note">Selected work · details above</span>}
+    </section>
+
+    <nav class="case-pagination" aria-label="Project navigation">
+      {previous && <a href={`/work/${previous.slug}`}><span>Previous</span><strong>{previous.title}</strong></a>}
+      {next && <a href={`/work/${next.slug}`}><span>Next</span><strong>{next.title}</strong></a>}
+    </nav>
+  </main>
+</BaseLayout>
+
+<style>
+  .case-study {
+    padding-top: var(--nav-height);
+  }
+
+  .case-hero {
+    min-height: 100svh;
+    padding: 1rem var(--gutter) 4rem;
+  }
+
+  .case-hero__top {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 2rem;
+    padding: 1rem 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    color: var(--paper-muted);
+    font-size: 0.66rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .case-hero__top a {
+    color: var(--paper);
+  }
+
+  .case-hero__title {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 60svh;
+  }
+
+  .case-hero h1 {
+    max-width: 12ch;
+    margin-top: 1rem;
+    font-family: var(--display);
+    font-size: clamp(4.5rem, 13vw, 13rem);
+    font-weight: 800;
+    letter-spacing: -0.08em;
+    line-height: 0.76;
+    overflow-wrap: anywhere;
+    text-transform: uppercase;
+  }
+
+  .case-hero__summary {
+    display: grid;
+    grid-template-columns: minmax(20rem, 1fr) minmax(24rem, 1fr);
+    gap: 5rem;
+    align-items: start;
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .case-hero__summary > p {
+    max-width: 38ch;
+    font-family: var(--serif);
+    font-size: clamp(1.4rem, 2.7vw, 2.8rem);
+    line-height: 1.1;
+  }
+
+  .case-hero__summary dl {
+    margin: 0;
+  }
+
+  .case-hero__summary dl div {
+    display: grid;
+    grid-template-columns: 7rem 1fr;
+    padding: 0.65rem 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 0.72rem;
+  }
+
+  .case-hero__summary dt {
+    color: var(--paper-muted);
+    text-transform: uppercase;
+  }
+
+  .case-hero__summary dd {
+    margin: 0;
+  }
+
+  .case-study > :global(.media-frame) {
+    width: calc(100% - 2 * var(--gutter));
+    max-height: 90svh;
+    margin: 0 var(--gutter);
+  }
+
+  .case-section {
+    display: grid;
+    grid-template-columns: 12rem minmax(22rem, 1fr) minmax(18rem, 0.55fr);
+    gap: 2rem;
+    align-items: start;
+    padding: clamp(6rem, 12vw, 12rem) var(--gutter);
+    background: var(--paper);
+    color: var(--ink);
+  }
+
+  .case-section > span {
+    color: rgba(11, 11, 11, 0.55);
+    font-size: 0.67rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .case-section h2 {
+    font-family: var(--display);
+    font-size: clamp(3rem, 6.7vw, 7.5rem);
+    font-weight: 800;
+    letter-spacing: -0.065em;
+    line-height: 0.82;
+    text-transform: uppercase;
+  }
+
+  .case-section h2 em {
+    font-family: var(--serif);
+    font-weight: 400;
+    text-transform: none;
+  }
+
+  .case-section > p {
+    max-width: 38ch;
+    padding-top: 0.5rem;
+    font-size: 1rem;
+    line-height: 1.65;
+  }
+
+  .case-section--dark {
+    background: #111;
+    color: var(--paper);
+  }
+
+  .case-section--dark > span {
+    color: var(--paper-muted);
+  }
+
+  .case-media-sequence {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: var(--gutter);
+    padding: var(--gutter);
+  }
+
+  .case-media-sequence :global(.media-frame) {
+    grid-column: span 7;
+  }
+
+  .case-media-sequence :global(.media-frame:nth-child(even)) {
+    grid-column: 6 / span 7;
+  }
+
+  .case-outcome .case-section:last-child {
+    border-top: 1px solid rgba(11, 11, 11, 0.18);
+  }
+
+  .metrics {
+    grid-column: 2 / -1;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+  }
+
+  .metrics div {
+    padding-top: 1rem;
+    border-top: 1px solid rgba(11, 11, 11, 0.25);
+  }
+
+  .metrics dt {
+    font-size: 0.65rem;
+    text-transform: uppercase;
+  }
+
+  .metrics dd {
+    margin: 0.5rem 0 0;
+    font-family: var(--display);
+    font-size: 3rem;
+    font-weight: 800;
+  }
+
+  .case-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding: 3rem var(--gutter);
+    border-top: 1px solid var(--line);
+  }
+
+  .case-links__note {
+    color: var(--paper-muted);
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .case-pagination {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-top: 1px solid var(--line);
+  }
+
+  .case-pagination a {
+    display: grid;
+    min-height: 15rem;
+    padding: 2rem var(--gutter);
+    border-right: 1px solid var(--line);
+  }
+
+  .case-pagination a:last-child {
+    text-align: right;
+  }
+
+  .case-pagination span {
+    color: var(--paper-muted);
+    font-size: 0.67rem;
+    text-transform: uppercase;
+  }
+
+  .case-pagination strong {
+    align-self: end;
+    font-family: var(--display);
+    font-size: clamp(2rem, 4vw, 4.5rem);
+    letter-spacing: -0.05em;
+    line-height: 0.9;
+    text-transform: uppercase;
+  }
+
+  @media (max-width: 800px) {
+    .case-hero__summary,
+    .case-section {
+      grid-template-columns: 1fr;
+      gap: 1.5rem;
+    }
+
+    .case-section {
+      padding-top: 6rem;
+      padding-bottom: 6rem;
+    }
+
+    .metrics {
+      grid-column: auto;
+    }
+
+    .case-pagination {
+      grid-template-columns: 1fr;
+    }
+
+    .case-pagination a:last-child {
+      border-top: 1px solid var(--line);
+      text-align: left;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .case-hero__top {
+      grid-template-columns: 1fr auto;
+    }
+
+    .case-hero__top span:nth-child(2) {
+      display: none;
+    }
+
+    .case-hero__summary {
+      gap: 2rem;
+    }
+
+    .case-media-sequence {
+      display: block;
+    }
+
+    .case-media-sequence :global(.media-frame) {
+      margin-bottom: 1rem;
+    }
+
+    .metrics {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

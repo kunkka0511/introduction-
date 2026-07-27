@@ -1,0 +1,67 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { identity } from '../data/site';
+---
+
+<BaseLayout title={`Page not found — ${identity.name}`} description="The requested page could not be found.">
+  <main id="main-content" class="not-found">
+    <span>404 / Off the index</span>
+    <h1>This page has<br /><em>left the frame.</em></h1>
+    <p>The address may have changed, or the project may still be a private draft.</p>
+    <a class="button-link" href="/">Return home <span>→</span></a>
+    <strong aria-hidden="true">404</strong>
+  </main>
+</BaseLayout>
+
+<style>
+  .not-found {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    min-height: 100svh;
+    padding: var(--nav-height) var(--gutter) 3rem;
+    overflow: hidden;
+  }
+
+  .not-found > span {
+    color: var(--accent);
+    font-size: 0.68rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .not-found h1 {
+    margin: 1.5rem 0;
+    font-family: var(--display);
+    font-size: clamp(4rem, 11vw, 11rem);
+    font-weight: 800;
+    letter-spacing: -0.08em;
+    line-height: 0.78;
+    text-transform: uppercase;
+  }
+
+  .not-found h1 em {
+    font-family: var(--serif);
+    font-weight: 400;
+    text-transform: none;
+  }
+
+  .not-found p {
+    max-width: 34rem;
+    margin-bottom: 2rem;
+    color: var(--paper-muted);
+  }
+
+  .not-found > strong {
+    position: absolute;
+    right: -3vw;
+    bottom: -10vw;
+    z-index: -1;
+    opacity: 0.06;
+    font-family: var(--display);
+    font-size: 34vw;
+    line-height: 1;
+  }
+</style>

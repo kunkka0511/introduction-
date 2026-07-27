@@ -1,0 +1,954 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { identity as fallbackIdentity, services as fallbackServices, aboutPanels as fallbackAboutPanels, opportunityTopics as fallbackOpportunityTopics } from '../data/site';
+import { isSupabaseConfigured } from '../lib/supabase/config';
+import { getAdminUser } from '../lib/supabase/server';
+
+const auth = await getAdminUser(Astro.cookies, Astro.request);
+const errorCode = Astro.url.searchParams.get('error');
+let projects: Array<Record<string, unknown>> = [];
+let galleries: Array<Record<string, unknown>> = [];
+let media: Array<Record<string, unknown>> = [];
+let settings: Array<{ key: string; value: unknown; published: boolean }> = [];
+
+if (auth.supabase && auth.isAdmin) {
+  const [projectResult, galleryResult, mediaResult, settingsResult] = await Promise.all([
+    auth.supabase.from('projects').select('*').order('display_order').limit(250),
+    auth.supabase.from('galleries').select('*').order('display_order').limit(250),
+    auth.supabase.from('media').select('*').order('display_order').limit(250),
+    auth.supabase.from('site_settings').select('*').order('key').limit(250),
+  ]);
+  projects = projectResult.data ?? [];
+  galleries = galleryResult.data ?? [];
+  settings = settingsResult.data ?? [];
+  media = await Promise.all((mediaResult.data ?? []).map(async (item) => {
+    const bucket = item.thumbnail_path ? 'thumbnails' : item.storage_bucket;
+    const path = item.thumbnail_path ?? item.storage_path;
+    const signed = path
+      ? await auth.supabase!.storage.from(bucket).createSignedUrl(path, 3600)
+      : { data: null };
+    return { ...item, preview_url: signed.data?.signedUrl ?? null };
+  }));
+}
+
+const settingValue = <T,>(key: string, fallback: T): T =>
+  (settings.find((item) => item.key === key)?.value as T | undefined) ?? fallback;
+const identity = settingValue('identity', fallbackIdentity);
+const services = settingValue('services', fallbackServices);
+const aboutPanels = settingValue('aboutPanels', fallbackAboutPanels);
+const opportunityTopics = settingValue('opportunityTopics', fallbackOpportunityTopics);
+const studioJson = JSON.stringify({ projects, galleries, media, settings }).replace(/</g, '\\u003c');
+---
+
+<BaseLayout
+  title={`Studio — ${identity.name}`}
+  description="Protected portfolio content studio."
+  canonicalPath="/studio"
+  image={null}
+  showNavigation={false}
+>
+  <main id="main-content" class="studio" data-studio-root>
+    {
+      !isSupabaseConfigured ? (
+        <section class="studio-gate">
+          <div class="studio-gate__mark">S—00</div>
+          <p class="eyebrow">Portfolio studio / setup</p>
+          <h1>Connect the<br /><em>content system.</em></h1>
+          <p>Supabase environment values are not present yet. The public portfolio remains fully usable with the authored local content.</p>
+          <ol>
+            <li>Copy <code>.env.example</code> to <code>.env</code>.</li>
+            <li>Add the project URL and anonymous key from Supabase.</li>
+            <li>Apply the included migration, then create the first Auth user.</li>
+            <li>Set that user’s <code>profiles.is_admin</code> value to <code>true</code>.</li>
+          </ol>
+          <a class="button-link" href="/">View public portfolio <span>↗</span></a>
+        </section>
+      ) : !auth.user ? (
+        <section class="studio-gate">
+          <div class="studio-gate__mark">S—01</div>
+          <p class="eyebrow">Protected portfolio studio</p>
+          <h1>Welcome<br /><em>back.</em></h1>
+          <p>Sign in with the administrator account configured in Supabase Auth.</p>
+          {errorCode && <p class="studio-alert" role="alert">Sign-in failed. Check the credentials and try again.</p>}
+          <form class="studio-login" action="/api/auth/login" method="post" data-astro-reload>
+            <label>
+              <span>Email</span>
+              <input type="email" name="email" autocomplete="username" required />
+            </label>
+            <label>
+              <span>Password</span>
+              <input type="password" name="password" autocomplete="current-password" minlength="8" required />
+            </label>
+            <button class="button" type="submit">Enter studio <span>→</span></button>
+          </form>
+          <a href="/">← Return to portfolio</a>
+        </section>
+      ) : !auth.isAdmin ? (
+        <section class="studio-gate">
+          <div class="studio-gate__mark">S—403</div>
+          <p class="eyebrow">Access restricted</p>
+          <h1>Not an<br /><em>administrator.</em></h1>
+          <p>This authenticated account is not on the approved administrator list.</p>
+          <form action="/api/auth/logout" method="post" data-astro-reload>
+            <button class="button" type="submit">Sign out <span>→</span></button>
+          </form>
+        </section>
+      ) : (
+        <>
+          <header class="studio-header">
+            <a href="/" class="studio-brand"><span>S—01</span><strong>{identity.name} / Studio</strong></a>
+            <div class="studio-header__account">
+              <span>{auth.user.email}</span>
+              <form action="/api/auth/logout" method="post" data-astro-reload>
+                <button type="submit">Logout</button>
+              </form>
+            </div>
+          </header>
+
+          <section class="studio-dashboard">
+            <div class="studio-intro">
+              <div>
+                <p class="eyebrow">Content direction</p>
+                <h1>Portfolio<br /><em>control room.</em></h1>
+              </div>
+              <p>Create real projects, organize visual material, review drafts, and publish when the content is accurate.</p>
+            </div>
+
+            <dl class="studio-stats">
+              <div><dt>Projects</dt><dd>{projects.length}</dd></div>
+              <div><dt>Galleries</dt><dd>{galleries.length}</dd></div>
+              <div><dt>Media</dt><dd>{media.length}</dd></div>
+              <div><dt>Published</dt><dd>{projects.filter((item) => item.published).length}</dd></div>
+            </dl>
+
+            <div class="studio-tabs" data-tabs>
+              <div class="studio-tabs__list" role="tablist" aria-label="Studio sections">
+                {['Projects', 'Galleries', 'Media', 'Site copy', 'Preview'].map((label, index) => {
+                  const key = label.toLowerCase().replace(' ', '-');
+                  return (
+                    <button
+                      type="button"
+                      role="tab"
+                      id={`studio-tab-${key}`}
+                      aria-controls={`studio-panel-${key}`}
+                      aria-selected={index === 0 ? 'true' : 'false'}
+                      tabindex={index === 0 ? 0 : -1}
+                    >
+                      <span>{String(index + 1).padStart(2, '0')}</span>{label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <section role="tabpanel" id="studio-panel-projects" aria-labelledby="studio-tab-projects">
+                <div class="panel-heading">
+                  <div><span>01 / Projects</span><h2>Case-study editor</h2></div>
+                  <label class="record-picker">Edit existing
+                    <select data-record-picker="projects">
+                      <option value="">New project</option>
+                      {projects.map((project) => <option value={String(project.id)}>{String(project.title)}</option>)}
+                    </select>
+                  </label>
+                </div>
+                <form class="editor-form" data-resource-form="projects">
+                  <input type="hidden" name="id" />
+                  <label class="field field--wide"><span>Project title *</span><input name="title" required maxlength="180" data-slug-source /></label>
+                  <label><span>Slug *</span><input name="slug" required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" data-slug-target /></label>
+                  <label><span>Category</span><input name="category" /></label>
+                  <label><span>Year</span><input name="year" type="number" min="1900" max="2200" data-number /></label>
+                  <label><span>Your actual role</span><input name="role" /></label>
+                  <label class="field--wide"><span>Summary</span><textarea name="summary" rows="3"></textarea></label>
+                  <label class="field--wide"><span>Technologies (comma-separated)</span><input name="technologies" data-array /></label>
+                  <label><span>Public client name</span><input name="client_name" /></label>
+                  <label><span>Confidentiality</span><select name="confidentiality_status"><option value="private">Private</option><option value="confidential">Confidential</option><option value="public">Public</option></select></label>
+                  <label><span>Live URL</span><input name="live_url" type="url" /></label>
+                  <label><span>Public repository URL</span><input name="repository_url" type="url" /></label>
+                  <label><span>Video URL</span><input name="video_url" type="url" /></label>
+                  <label class="field--wide"><span>Challenge</span><textarea name="challenge" rows="5"></textarea></label>
+                  <label class="field--wide"><span>Process</span><textarea name="process" rows="5"></textarea></label>
+                  <label class="field--wide"><span>Solution</span><textarea name="solution" rows="5"></textarea></label>
+                  <label class="field--wide"><span>Result (real outcomes only)</span><textarea name="result" rows="5"></textarea></label>
+                  <label class="field--wide"><span>Metrics JSON (approved metrics only)</span><textarea name="metrics" rows="3" data-json placeholder='[{"label":"[Metric]","value":"[Value]"}]'>[]</textarea></label>
+                  <label><span>Display order</span><input name="display_order" type="number" min="0" value="0" data-number /></label>
+                  <label class="check-field"><input name="featured" type="checkbox" /><span>Feature on homepage</span></label>
+                  <label class="check-field"><input name="published" type="checkbox" /><span>Published</span></label>
+                  <div class="form-actions field--wide">
+                    <button class="button" type="submit">Save project <span>→</span></button>
+                    <button class="text-button" type="button" data-form-reset>Clear</button>
+                    <button class="text-button text-button--danger" type="button" data-delete-record="projects" hidden>Delete project</button>
+                    <span data-form-status role="status"></span>
+                  </div>
+                </form>
+              </section>
+
+              <section role="tabpanel" id="studio-panel-galleries" aria-labelledby="studio-tab-galleries" hidden>
+                <div class="panel-heading">
+                  <div><span>02 / Galleries</span><h2>Archive editor</h2></div>
+                  <label class="record-picker">Edit existing
+                    <select data-record-picker="galleries">
+                      <option value="">New gallery</option>
+                      {galleries.map((gallery) => <option value={String(gallery.id)}>{String(gallery.title)}</option>)}
+                    </select>
+                  </label>
+                </div>
+                <form class="editor-form" data-resource-form="galleries">
+                  <input type="hidden" name="id" />
+                  <label class="field--wide"><span>Gallery title *</span><input name="title" required maxlength="180" data-slug-source /></label>
+                  <label><span>Slug *</span><input name="slug" required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" data-slug-target /></label>
+                  <label><span>Display order</span><input name="display_order" type="number" min="0" value="0" data-number /></label>
+                  <label class="field--wide"><span>Description</span><textarea name="description" rows="4"></textarea></label>
+                  <label class="check-field"><input name="featured" type="checkbox" /><span>Featured gallery</span></label>
+                  <label class="check-field"><input name="published" type="checkbox" /><span>Published</span></label>
+                  <div class="form-actions field--wide">
+                    <button class="button" type="submit">Save gallery <span>→</span></button>
+                    <button class="text-button" type="button" data-form-reset>Clear</button>
+                    <button class="text-button text-button--danger" type="button" data-delete-record="galleries" hidden>Delete gallery</button>
+                    <span data-form-status role="status"></span>
+                  </div>
+                </form>
+              </section>
+
+              <section role="tabpanel" id="studio-panel-media" aria-labelledby="studio-tab-media" hidden>
+                <div class="panel-heading"><div><span>03 / Media</span><h2>Upload & organize</h2></div><p>Images ≤20 MB · video ≤150 MB · PDF ≤10 MB</p></div>
+                <form class="upload-form" data-upload-form>
+                  <div class="dropzone" data-dropzone>
+                    <input class="sr-only" id="media-files" type="file" multiple accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm,application/pdf" data-file-input />
+                    <label for="media-files">
+                      <strong>Drop files here</strong>
+                      <span>or choose multiple files</span>
+                    </label>
+                  </div>
+                  <div class="upload-meta">
+                    <label><span>Bucket</span><select name="bucket"><option value="projects">Projects</option><option value="personal-gallery">Personal gallery</option><option value="video-posters">Video / posters</option><option value="resume">Resume</option></select></label>
+                    <label><span>Category</span><input name="category" value="uncategorized" required /></label>
+                    <label><span>Tags (comma-separated)</span><input name="tags" /></label>
+                    <label><span>Assign to project</span><select name="projectId"><option value="">None</option>{projects.map((project) => <option value={String(project.id)}>{String(project.title)}</option>)}</select></label>
+                    <label><span>Assign to gallery</span><select name="galleryId"><option value="">None</option>{galleries.map((gallery) => <option value={String(gallery.id)}>{String(gallery.title)}</option>)}</select></label>
+                    <label><span>Dominant color</span><input name="dominantColor" type="color" value="#242424" /></label>
+                    <label class="check-field"><input name="featured" type="checkbox" /><span>Featured / cover</span></label>
+                    <label class="check-field"><input name="published" type="checkbox" /><span>Publish immediately</span></label>
+                  </div>
+                  <div class="focal-picker" data-focal-picker tabindex="0" role="application" aria-label="Choose media focal point">
+                    <span style="left:50%;top:50%" data-focal-marker></span>
+                    <p>Click to set the focal point used for responsive crops.</p>
+                  </div>
+                  <input type="hidden" name="focalX" value="0.5" />
+                  <input type="hidden" name="focalY" value="0.5" />
+                  <div class="upload-queue" data-upload-queue aria-live="polite"></div>
+                  <button class="button" type="submit" disabled data-upload-all>Upload queue <span>↑</span></button>
+                </form>
+
+                <div class="media-toolbar">
+                  <p>Drag cards to change global display order. Use each card to publish, feature, replace, or delete.</p>
+                  <span data-reorder-status role="status"></span>
+                </div>
+                <div class="media-grid" data-media-grid>
+                  {
+                    media.map((item, index) => (
+                      <article
+                        class="media-card"
+                        draggable="true"
+                        data-media-card
+                        data-media-id={String(item.id)}
+                        data-title={String(item.title)}
+                        data-alt={String(item.alt_text)}
+                        data-category={String(item.category)}
+                        data-bucket={String(item.storage_bucket)}
+                        data-published={String(Boolean(item.published))}
+                        data-featured={String(Boolean(item.featured))}
+                      >
+                        <div class="media-card__preview">
+                          {item.preview_url ? <img src={String(item.preview_url)} alt="" loading="lazy" /> : <span>{String(item.media_type)}</span>}
+                          <span>{String(index + 1).padStart(3, '0')}</span>
+                        </div>
+                        <div class="media-card__body">
+                          <strong>{String(item.title)}</strong>
+                          <p>{String(item.alt_text)}</p>
+                          <div>
+                            <button type="button" data-media-toggle="published">{item.published ? 'Unpublish' : 'Publish'}</button>
+                            <button type="button" data-media-toggle="featured">{item.featured ? 'Unfeature' : 'Feature'}</button>
+                          </div>
+                          <label class="replace-button">
+                            Replace file
+                            <input class="sr-only" type="file" accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm,application/pdf" data-replace-input />
+                          </label>
+                          <button class="delete-button" type="button" data-delete-media>Delete…</button>
+                        </div>
+                      </article>
+                    ))
+                  }
+                </div>
+              </section>
+
+              <section role="tabpanel" id="studio-panel-site-copy" aria-labelledby="studio-tab-site-copy" hidden>
+                <div class="panel-heading"><div><span>04 / Site copy</span><h2>Personal content</h2></div><p>Publish only confirmed information.</p></div>
+                <form class="editor-form" data-setting-form="identity">
+                  <label class="field--wide"><span>Full name *</span><input name="name" value={identity.name} required /></label>
+                  <label class="field--wide"><span>Exact professional title *</span><input name="title" value={identity.title} required /></label>
+                  <label class="field--wide"><span>Role phrases (comma-separated, 3–4)</span><input name="rolePhrases" value={identity.rolePhrases.join(', ')} data-array /></label>
+                  <label class="field--wide"><span>Personal introduction</span><textarea name="introduction" rows="5">{identity.introduction}</textarea></label>
+                  <label class="field--wide"><span>Career goal</span><textarea name="careerGoal" rows="4">{identity.careerGoal}</textarea></label>
+                  <label><span>Availability</span><input name="availability" value={identity.availability ?? ''} /></label>
+                  <label><span>Location</span><input name="location" value={identity.location} /></label>
+                  <label><span>Email</span><input name="email" type="email" value={identity.email ?? ''} /></label>
+                  <label><span>LinkedIn</span><input name="linkedin" type="url" value={identity.linkedin ?? ''} /></label>
+                  <label><span>GitHub</span><input name="github" type="url" value={identity.github ?? ''} /></label>
+                  <label><span>Resume URL</span><input name="resumeUrl" type="url" value={identity.resumeUrl ?? ''} /></label>
+                  <label class="check-field"><input name="published" type="checkbox" checked={settings.find((item) => item.key === 'identity')?.published ?? false} /><span>Publish identity</span></label>
+                  <div class="form-actions field--wide">
+                    <button class="button" type="submit">Save identity <span>→</span></button>
+                    <span data-form-status role="status"></span>
+                  </div>
+                </form>
+                <div class="structured-copy">
+                  <form data-json-setting-form="services">
+                    <label><span>Skills / services JSON</span><textarea name="value" rows="14">{JSON.stringify(services, null, 2)}</textarea></label>
+                    <label class="check-field"><input name="published" type="checkbox" checked={settings.find((item) => item.key === 'services')?.published ?? false} /><span>Published</span></label>
+                    <button class="button" type="submit">Save services <span>→</span></button>
+                    <span data-form-status role="status"></span>
+                  </form>
+                  <form data-json-setting-form="aboutPanels">
+                    <label><span>About / experience JSON</span><textarea name="value" rows="14">{JSON.stringify(aboutPanels, null, 2)}</textarea></label>
+                    <label class="check-field"><input name="published" type="checkbox" checked={settings.find((item) => item.key === 'aboutPanels')?.published ?? false} /><span>Published</span></label>
+                    <button class="button" type="submit">Save about data <span>→</span></button>
+                    <span data-form-status role="status"></span>
+                  </form>
+                  <form data-json-setting-form="opportunityTopics">
+                    <label><span>Current interests JSON</span><textarea name="value" rows="8">{JSON.stringify(opportunityTopics, null, 2)}</textarea></label>
+                    <label class="check-field"><input name="published" type="checkbox" checked={settings.find((item) => item.key === 'opportunityTopics')?.published ?? false} /><span>Published</span></label>
+                    <button class="button" type="submit">Save interests <span>→</span></button>
+                    <span data-form-status role="status"></span>
+                  </form>
+                </div>
+              </section>
+
+              <section role="tabpanel" id="studio-panel-preview" aria-labelledby="studio-tab-preview" hidden>
+                <div class="panel-heading"><div><span>05 / Live preview</span><h2>Published site</h2></div><a class="button-link" href="/" target="_blank">Open in new tab <span>↗</span></a></div>
+                <div class="preview-frame"><iframe src="/?studio-preview=true" title="Live portfolio preview" loading="lazy" data-live-preview></iframe></div>
+              </section>
+            </div>
+          </section>
+          <script is:inline type="application/json" id="studio-data" set:html={studioJson}></script>
+        </>
+      )
+    }
+    <script>
+      import '../scripts/studio';
+    </script>
+  </main>
+</BaseLayout>
+
+<style>
+  .studio {
+    min-height: 100svh;
+    background: #0d0d0d;
+  }
+
+  .studio-gate {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    min-height: 100svh;
+    padding: clamp(2rem, 6vw, 6rem);
+    overflow: hidden;
+  }
+
+  .studio-gate h1 {
+    margin: 1.25rem 0 2rem;
+    font-family: var(--display);
+    font-size: clamp(4rem, 10vw, 10rem);
+    font-weight: 800;
+    letter-spacing: -0.08em;
+    line-height: 0.76;
+    text-transform: uppercase;
+  }
+
+  .studio-gate h1 em {
+    font-family: var(--serif);
+    font-weight: 400;
+    text-transform: none;
+  }
+
+  .studio-gate > p:not(.eyebrow) {
+    max-width: 38rem;
+    margin-bottom: 2rem;
+    color: var(--paper-muted);
+  }
+
+  .studio-gate ol {
+    max-width: 48rem;
+    margin: 0 0 2rem;
+    padding-left: 1.25rem;
+    color: var(--paper-muted);
+  }
+
+  .studio-gate li {
+    margin-bottom: 0.5rem;
+  }
+
+  .studio-gate code {
+    color: var(--accent);
+  }
+
+  .studio-gate__mark {
+    position: absolute;
+    right: -2vw;
+    bottom: -7vw;
+    opacity: 0.05;
+    font-family: var(--display);
+    font-size: 28vw;
+    font-weight: 900;
+    line-height: 1;
+  }
+
+  .studio-alert {
+    padding: 0.75rem 1rem;
+    border: 1px solid #ff6f61;
+    color: #ff938a !important;
+  }
+
+  .studio-login {
+    display: grid;
+    gap: 1rem;
+    width: min(100%, 32rem);
+    margin-bottom: 2rem;
+  }
+
+  .studio-header {
+    position: sticky;
+    z-index: 20;
+    top: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 4.5rem;
+    padding: 0 var(--gutter);
+    border-bottom: 1px solid var(--line);
+    background: rgba(13, 13, 13, 0.92);
+    backdrop-filter: blur(16px);
+  }
+
+  .studio-brand {
+    display: flex;
+    gap: 1rem;
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .studio-brand span {
+    color: var(--accent);
+  }
+
+  .studio-header__account {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    color: var(--paper-muted);
+    font-size: 0.68rem;
+  }
+
+  .studio-header__account form {
+    margin: 0;
+  }
+
+  .studio-header__account button,
+  .text-button,
+  .delete-button,
+  .media-card button {
+    min-height: 44px;
+    padding: 0.5rem 0.75rem;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 0.25rem;
+  }
+
+  .studio-dashboard {
+    padding: 4rem var(--gutter) 7rem;
+  }
+
+  .studio-intro {
+    display: grid;
+    grid-template-columns: 1.5fr 0.5fr;
+    gap: 4rem;
+    align-items: end;
+    min-height: 46svh;
+  }
+
+  .studio-intro .eyebrow {
+    margin-bottom: 1.5rem;
+  }
+
+  .studio-intro h1 {
+    font-family: var(--display);
+    font-size: clamp(4rem, 9vw, 9rem);
+    font-weight: 800;
+    letter-spacing: -0.075em;
+    line-height: 0.78;
+    text-transform: uppercase;
+  }
+
+  .studio-intro h1 em {
+    font-family: var(--serif);
+    font-weight: 400;
+    text-transform: none;
+  }
+
+  .studio-intro > p {
+    max-width: 32ch;
+    color: var(--paper-muted);
+  }
+
+  .studio-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    margin: 2rem 0 5rem;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .studio-stats div {
+    display: grid;
+    min-height: 8rem;
+    padding: 1rem;
+    border-right: 1px solid var(--line);
+  }
+
+  .studio-stats dt {
+    color: var(--paper-muted);
+    font-size: 0.64rem;
+    text-transform: uppercase;
+  }
+
+  .studio-stats dd {
+    align-self: end;
+    margin: 0;
+    font-family: var(--display);
+    font-size: 3.5rem;
+    font-weight: 800;
+    line-height: 1;
+  }
+
+  .studio-tabs__list {
+    position: sticky;
+    z-index: 10;
+    top: 4.5rem;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    background: #0d0d0d;
+  }
+
+  .studio-tabs__list button {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 4rem;
+    padding: 0.75rem 1rem;
+    border: 0;
+    border-right: 1px solid var(--line);
+    background: transparent;
+    color: var(--paper-muted);
+    cursor: pointer;
+    font-size: 0.68rem;
+    text-transform: uppercase;
+  }
+
+  .studio-tabs__list button[aria-selected="true"] {
+    background: var(--accent);
+    color: var(--ink);
+  }
+
+  .studio-tabs [role="tabpanel"] {
+    min-height: 60svh;
+    padding-top: 3rem;
+  }
+
+  .panel-heading {
+    display: flex;
+    justify-content: space-between;
+    gap: 2rem;
+    align-items: end;
+    padding-bottom: 2rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .panel-heading span,
+  .panel-heading > p {
+    color: var(--paper-muted);
+    font-size: 0.66rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .panel-heading h2 {
+    margin-top: 0.4rem;
+    font-family: var(--display);
+    font-size: clamp(2.5rem, 5vw, 5.5rem);
+    letter-spacing: -0.055em;
+    line-height: 0.9;
+    text-transform: uppercase;
+  }
+
+  .record-picker {
+    width: min(25rem, 100%);
+  }
+
+  .editor-form,
+  .upload-meta {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+    max-width: 72rem;
+    padding: 3rem 0;
+  }
+
+  label:not(.check-field):not(.replace-button):not(.dropzone label) {
+    display: grid;
+    gap: 0.45rem;
+    color: var(--paper-muted);
+    font-size: 0.67rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  input,
+  textarea,
+  select {
+    width: 100%;
+    min-height: 48px;
+    padding: 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 0;
+    outline: 0;
+    background: #151515;
+    color: var(--paper);
+    font-size: 0.86rem;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  textarea {
+    resize: vertical;
+  }
+
+  input:focus,
+  textarea:focus,
+  select:focus {
+    border-color: var(--accent);
+  }
+
+  .field--wide,
+  .form-actions {
+    grid-column: 1 / -1;
+  }
+
+  .check-field {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    gap: 0.65rem;
+    cursor: pointer;
+  }
+
+  .check-field input {
+    width: 1.2rem;
+    min-height: 1.2rem;
+    accent-color: var(--accent);
+  }
+
+  .form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .text-button--danger,
+  .delete-button {
+    color: #ff867a !important;
+  }
+
+  [data-form-status],
+  [data-reorder-status] {
+    color: var(--paper-muted);
+    font-size: 0.72rem;
+  }
+
+  .upload-form {
+    padding: 3rem 0;
+  }
+
+  .dropzone {
+    display: grid;
+    place-items: center;
+    min-height: 16rem;
+    border: 1px dashed var(--line-strong);
+    background: #131313;
+    transition:
+      border-color var(--duration-fast),
+      background var(--duration-fast);
+  }
+
+  .dropzone.is-dragging {
+    border-color: var(--accent);
+    background: rgba(255, 77, 24, 0.08);
+  }
+
+  .dropzone label {
+    display: grid;
+    gap: 0.4rem;
+    min-width: 14rem;
+    min-height: 48px;
+    cursor: pointer;
+    text-align: center;
+  }
+
+  .dropzone strong {
+    font-family: var(--serif);
+    font-size: 2rem;
+    font-weight: 400;
+  }
+
+  .dropzone span {
+    color: var(--paper-muted);
+    font-size: 0.72rem;
+  }
+
+  .focal-picker {
+    position: relative;
+    min-height: 12rem;
+    margin-bottom: 2rem;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    cursor: crosshair;
+    background:
+      linear-gradient(45deg, rgba(255,255,255,.05) 25%, transparent 25% 75%, rgba(255,255,255,.05) 75%),
+      linear-gradient(45deg, rgba(255,255,255,.05) 25%, transparent 25% 75%, rgba(255,255,255,.05) 75%);
+    background-position: 0 0, 1rem 1rem;
+    background-size: 2rem 2rem;
+  }
+
+  .focal-picker > span {
+    position: absolute;
+    width: 1.4rem;
+    height: 1.4rem;
+    transform: translate(-50%, -50%);
+    border: 2px solid var(--accent);
+    border-radius: 50%;
+    box-shadow: 0 0 0 3px rgba(0,0,0,.4);
+  }
+
+  .focal-picker p {
+    position: absolute;
+    left: 1rem;
+    bottom: 1rem;
+    padding: 0.4rem 0.6rem;
+    background: var(--ink);
+    font-size: 0.68rem;
+  }
+
+  .upload-queue {
+    display: grid;
+    gap: 0.75rem;
+    margin: 1.5rem 0;
+  }
+
+  .upload-row {
+    display: grid;
+    grid-template-columns: 4rem 1fr 1fr 6rem;
+    gap: 0.75rem;
+    align-items: center;
+    padding: 0.75rem;
+    border: 1px solid var(--line);
+  }
+
+  .upload-row__thumb {
+    width: 4rem;
+    aspect-ratio: 1;
+    object-fit: cover;
+    background: #252525;
+  }
+
+  .upload-row progress {
+    width: 100%;
+  }
+
+  .media-toolbar {
+    display: flex;
+    justify-content: space-between;
+    gap: 2rem;
+    padding: 1rem 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    color: var(--paper-muted);
+    font-size: 0.72rem;
+  }
+
+  .media-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1rem;
+    padding-top: 2rem;
+  }
+
+  .media-card {
+    border: 1px solid var(--line);
+    background: #141414;
+  }
+
+  .media-card.is-dragging {
+    opacity: 0.4;
+  }
+
+  .media-card__preview {
+    position: relative;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    background: #242424;
+    color: var(--paper-muted);
+  }
+
+  .media-card__preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .media-card__preview > span:last-child {
+    position: absolute;
+    right: 0.5rem;
+    bottom: 0.5rem;
+    padding: 0.25rem 0.4rem;
+    background: var(--ink);
+    font-size: 0.6rem;
+  }
+
+  .media-card__body {
+    display: grid;
+    gap: 0.55rem;
+    padding: 0.8rem;
+  }
+
+  .media-card__body > p {
+    min-height: 3em;
+    color: var(--paper-muted);
+    font-size: 0.68rem;
+  }
+
+  .media-card__body > div {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .media-card__body button,
+  .replace-button {
+    font-size: 0.66rem;
+  }
+
+  .replace-button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0.5rem 0.75rem;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 0.25rem;
+  }
+
+  .structured-copy {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 2rem;
+    padding-top: 3rem;
+  }
+
+  .structured-copy form {
+    display: grid;
+    gap: 1rem;
+    align-content: start;
+  }
+
+  .preview-frame {
+    height: 76svh;
+    margin-top: 2rem;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    background: #222;
+  }
+
+  .preview-frame iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: var(--ink);
+  }
+
+  @media (max-width: 960px) {
+    .studio-intro,
+    .editor-form,
+    .upload-meta {
+      grid-template-columns: 1fr;
+    }
+
+    .field--wide,
+    .form-actions {
+      grid-column: auto;
+    }
+
+    .studio-stats {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    .studio-tabs__list {
+      overflow-x: auto;
+      grid-template-columns: repeat(5, minmax(9rem, 1fr));
+    }
+
+    .media-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .structured-copy {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .studio-dashboard {
+      padding-right: 1rem;
+      padding-left: 1rem;
+    }
+
+    .studio-header__account > span {
+      display: none;
+    }
+
+    .studio-stats {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .panel-heading {
+      align-items: start;
+      flex-direction: column;
+    }
+
+    .media-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .upload-row {
+      grid-template-columns: 3.5rem 1fr;
+    }
+  }
+</style>

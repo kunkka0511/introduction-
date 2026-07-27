@@ -1,0 +1,77 @@
+---
+import { ClientRouter } from 'astro:transitions';
+import Navigation from '../components/Navigation.astro';
+import Seo from '../components/Seo.astro';
+import { identity as fallbackIdentity } from '../data/site';
+import { getSupabaseServer } from '../lib/supabase/server';
+import { getPublishedSiteSettings, mergeIdentitySetting } from '../lib/supabase/queries';
+import '../styles/global.css';
+
+interface Props {
+  title?: string;
+  description?: string;
+  canonicalPath?: string;
+  image?: string | null;
+  type?: 'website' | 'article';
+  structuredData?: Record<string, unknown> | Array<Record<string, unknown>>;
+  showNavigation?: boolean;
+}
+
+const {
+  title: suppliedTitle,
+  description = 'The portfolio of Duvchindorj Onolt, a software engineer building modern web, mobile, and visual design experiences.',
+  canonicalPath,
+  image,
+  type,
+  structuredData,
+  showNavigation = true,
+} = Astro.props;
+
+let identity = fallbackIdentity;
+const supabase = getSupabaseServer(Astro.cookies, Astro.request);
+if (supabase) {
+  try {
+    const settings = await getPublishedSiteSettings(supabase);
+    identity = mergeIdentitySetting(fallbackIdentity, settings.identity);
+  } catch {
+    // Keep typed fallback content available during setup or a transient backend failure.
+  }
+}
+const title = suppliedTitle ?? `${identity.name} — ${identity.title}`;
+if (Astro.url.pathname.startsWith('/studio')) {
+  Astro.response.headers.set('Cache-Control', 'private, no-store');
+} else {
+  Astro.response.headers.set('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=600');
+}
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="generator" content={Astro.generator} />
+    <meta name="theme-color" content="#0b0b0b" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <Seo
+      {title}
+      {description}
+      canonicalPath={canonicalPath}
+      image={image}
+      type={type}
+      structuredData={structuredData}
+    />
+    <ClientRouter fallback="swap" />
+  </head>
+  <body>
+    {showNavigation && <Navigation {identity} />}
+    <slot />
+    <div class="custom-cursor" aria-hidden="true" data-cursor>
+      <span data-cursor-label>View</span>
+    </div>
+    <script>
+      import '../scripts/app';
+    </script>
+  </body>
+</html>

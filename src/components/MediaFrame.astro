@@ -1,0 +1,51 @@
+---
+import type { MediaItem } from '../types/content';
+
+interface Props {
+  media: MediaItem;
+  src?: string | null | undefined;
+  priority?: boolean;
+  class?: string;
+}
+
+const { media, src = null, priority = false, class: className } = Astro.props;
+const resolvedSrc = src ?? (media.storageBucket === 'public' ? media.storagePath : null);
+---
+
+<figure
+  class:list={['media-frame', className]}
+  style={`--media-ratio:${media.aspectRatio};--media-color:${media.dominantColor};--focal-x:${media.focalPoint.x * 100}%;--focal-y:${media.focalPoint.y * 100}%`}
+  data-media-frame
+  data-cursor-text={resolvedSrc ? 'Open' : 'Awaiting image'}
+>
+  {
+    resolvedSrc ? (
+      media.mediaType === 'video' ? (
+        <video
+          src={resolvedSrc}
+          preload="metadata"
+          playsinline
+          controls
+          aria-label={media.alt}
+        />
+      ) : (
+        <img
+          src={resolvedSrc}
+          alt={media.alt}
+          width={media.width}
+          height={media.height}
+          loading={priority ? 'eager' : 'lazy'}
+          decoding="async"
+          fetchpriority={priority ? 'high' : 'auto'}
+        />
+      )
+    ) : (
+      <div class="media-placeholder" role="img" aria-label={media.alt}>
+        <span class="media-placeholder__mark" aria-hidden="true"></span>
+        <span>{media.title}</span>
+        <small>{media.width} × {media.height}</small>
+      </div>
+    )
+  }
+  {media.caption && <figcaption>{media.caption}</figcaption>}
+</figure>

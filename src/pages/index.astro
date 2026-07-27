@@ -1,0 +1,2129 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import MediaFrame from '../components/MediaFrame.astro';
+import ProjectCard from '../components/ProjectCard.astro';
+import {
+  aboutPanels as fallbackAboutPanels,
+  galleryMedia,
+  identity as fallbackIdentity,
+  opportunityTopics as fallbackOpportunityTopics,
+  portfolioProjects,
+  services as fallbackServices,
+  testimony,
+} from '../data/site';
+import { getSupabaseServer } from '../lib/supabase/server';
+import {
+  getPublishedProjects,
+  getPublishedSiteSettings,
+  getSignedMediaUrl,
+  mergeIdentitySetting,
+} from '../lib/supabase/queries';
+import type { ExperienceItem, ServiceArea } from '../types/content';
+
+const supabase = getSupabaseServer(Astro.cookies, Astro.request);
+let projects = portfolioProjects;
+let identity = fallbackIdentity;
+let services = fallbackServices;
+let aboutPanels = fallbackAboutPanels;
+let opportunityTopics = fallbackOpportunityTopics;
+
+if (supabase) {
+  try {
+    const [publishedProjects, settings] = await Promise.all([
+      getPublishedProjects(supabase),
+      getPublishedSiteSettings(supabase),
+    ]);
+    if (publishedProjects.length) projects = publishedProjects;
+    identity = mergeIdentitySetting(fallbackIdentity, settings.identity);
+    if (Array.isArray(settings.services)) services = settings.services as ServiceArea[];
+    if (settings.aboutPanels && typeof settings.aboutPanels === 'object') {
+      aboutPanels = settings.aboutPanels as Record<string, ExperienceItem[]>;
+    }
+    if (Array.isArray(settings.opportunityTopics)) {
+      opportunityTopics = settings.opportunityTopics.filter((item): item is string => typeof item === 'string');
+    }
+  } catch {
+    // Keep the authored portfolio available while Supabase is being configured.
+  }
+}
+
+const projectImageUrls = await Promise.all(projects.map((project) => {
+  const cover = project.media[0];
+  if (!cover) return null;
+  if (cover.storageBucket === 'public') return cover.storagePath;
+  return supabase ? getSignedMediaUrl(supabase, cover) : null;
+}));
+
+const structuredData = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Person',
+    name: identity.name,
+    jobTitle: identity.title,
+    address: {
+      '@type': 'PostalAddress',
+      addressLocality: 'Ulaanbaatar',
+      addressCountry: 'MN',
+    },
+    sameAs: [identity.linkedin, identity.github].filter(Boolean),
+  },
+  ...projects.map((project) => ({
+    '@context': 'https://schema.org',
+    '@type': 'CreativeWork',
+    name: project.title,
+    description: project.summary,
+    url: new URL(`/work/${project.slug}`, Astro.url.origin).toString(),
+  })),
+];
+
+const chapters = [
+  ['01', 'Hero'],
+  ['02', 'Introduction'],
+  ['03', 'Skills'],
+  ['04', 'Work'],
+  ['05', 'Gallery'],
+  ['06', 'Sequences'],
+  ['07', 'About'],
+  ['08', 'Testimony'],
+  ['09', 'Opportunities'],
+  ['10', 'Contact'],
+] as const;
+---
+
+<BaseLayout
+  title={`${identity.name} — ${identity.title}`}
+  description="Duvchindorj Onolt is a software engineer from Mongolia building modern web, mobile, and visual design experiences."
+  structuredData={structuredData}
+>
+  <main id="main-content">
+    <div class="story-progress" aria-hidden="true">
+      <span data-progress-bar></span>
+    </div>
+
+    <div class="story-shell" data-story-shell>
+      <div class="story-track" data-story-track>
+        <section class="chapter hero" id="hero" data-chapter="hero" data-chapter-index="01">
+          <div class="hero__visual" aria-hidden="true">
+            <div class="hero__grid"></div>
+            <div class="hero__glow" data-parallax-shape></div>
+            <div class="hero__arc"></div>
+            <div class="hero__block hero__block--navy"></div>
+            <div class="hero__block hero__block--paper"></div>
+            <div class="hero__diagonal"></div>
+            <div class="hero__dots hero__dots--top"></div>
+            <div class="hero__dots hero__dots--bottom"></div>
+          </div>
+          <div class="hero__topline">
+            <span>Independent portfolio / 2026</span>
+            <span>{identity.location}</span>
+          </div>
+          <div class="hero__content">
+            <h1 class="hero__name" aria-label={identity.name}>
+              <span class="hero__name-line" data-hero-line>Duvchindorj</span>
+              <span class="hero__name-line" data-hero-line>Onolt</span>
+            </h1>
+            <p class="hero__profession" data-hero-detail>{identity.title}</p>
+            <div class="hero__rule" data-hero-detail><span></span></div>
+            <p class="hero__portfolio" data-hero-detail>Portfolio / <strong>2026</strong></p>
+          </div>
+          <div class="hero__footer">
+            <div>
+              <span class="hero__label">Available for</span>
+              <strong>Junior frontend & UI/UX opportunities</strong>
+            </div>
+            <div>
+              <span class="hero__label">Practice</span>
+              <p>Web · Mobile · Interface · Visual systems</p>
+            </div>
+            <a href="#introduction" data-chapter-link="introduction" class="scroll-cue">
+              <span>Scroll to explore</span>
+              <span aria-hidden="true">↓</span>
+            </a>
+          </div>
+        </section>
+
+        <div class="discipline-marquee" aria-label="Areas of practice">
+          <div class="discipline-marquee__track">
+            {[...identity.rolePhrases, ...identity.rolePhrases].map((phrase) => (
+              <span>{phrase}<i aria-hidden="true">✳</i></span>
+            ))}
+          </div>
+        </div>
+
+        <section class="chapter intro-chapter" id="introduction" data-chapter="introduction" data-chapter-index="02">
+          <div class="chapter-index">
+            <span>{chapters[1][0]}</span>
+            <span>{chapters[1][1]} / Statement</span>
+            <span>Scroll down</span>
+          </div>
+          <div class="intro-chapter__grid">
+            <div class="intro-chapter__heading">
+              <p class="eyebrow">A short introduction</p>
+              <h2 class="body-large reveal-up">{identity.introduction}</h2>
+            </div>
+            <div class="intro-chapter__aside reveal-up">
+              <span class="profile-note">Code with a designer’s eye</span>
+              <p>{identity.careerGoal}</p>
+              <dl>
+                <div><dt>Based</dt><dd>{identity.location}</dd></div>
+                <div><dt>Availability</dt><dd>{identity.availability}</dd></div>
+                <div><dt>Focus</dt><dd>Frontend development · UI/UX design</dd></div>
+              </dl>
+            </div>
+          </div>
+          <div class="intro-chapter__mark" aria-hidden="true">“</div>
+        </section>
+
+        <section class="chapter skills-chapter" id="skills" data-chapter="skills" data-chapter-index="03">
+          <div class="chapter-index">
+            <span>{chapters[2][0]}</span>
+            <span>{chapters[2][1]} / Capabilities</span>
+            <span>Four areas</span>
+          </div>
+          <div class="skills-layout">
+            <div class="skills-preview" aria-hidden="true">
+              {
+                services.map((service, index) => (
+                  <div
+                    class:list={['skills-preview__panel', { 'is-active': index === 0 }]}
+                    data-skill-preview={index}
+                  >
+                    <span>{service.previewLabel}</span>
+                    <strong>{service.number}</strong>
+                  </div>
+                ))
+              }
+            </div>
+            <div class="skills-list">
+              {
+                services.map((service, index) => (
+                  <button
+                    class:list={['skill-row', { 'is-active': index === 0 }]}
+                    type="button"
+                    data-skill-row={index}
+                    aria-pressed={index === 0 ? 'true' : 'false'}
+                  >
+                    <span>{service.number}</span>
+                    <strong>{service.title}</strong>
+                    <p>{service.description}</p>
+                    <span aria-hidden="true">↗</span>
+                  </button>
+                ))
+              }
+            </div>
+          </div>
+        </section>
+
+        <section class="chapter work-chapter" id="work" data-chapter="work" data-chapter-index="04" data-horizontal-section>
+          <div class="chapter-index">
+            <span>{chapters[3][0]}</span>
+            <span>{chapters[3][1]} / Selected projects</span>
+            <span>{String(projects.length).padStart(2, '0')} projects</span>
+          </div>
+          <div class="work-chapter__heading">
+            <h2 class="section-title reveal-up">Selected<br /><em>work.</em></h2>
+            <p>Websites, mobile products, touch-screen experiences, visual design, and community work—each explained through my role and learning.</p>
+          </div>
+          <div class="project-line" data-horizontal-rail>
+            {
+              projects.map((project, index) => (
+                <ProjectCard project={project} index={index} imageUrl={projectImageUrls[index]} />
+              ))
+            }
+          </div>
+        </section>
+
+        <section class="chapter gallery-chapter" id="gallery" data-chapter="gallery" data-chapter-index="05">
+          <div class="chapter-index">
+            <span>{chapters[4][0]}</span>
+            <span>{chapters[4][1]} / Personal archive</span>
+            <span>Drag or swipe</span>
+          </div>
+          <div class="gallery-chapter__header">
+            <h2 class="section-title reveal-up">Fragments<br /><em>of a practice.</em></h2>
+            <p class="gallery-chapter__note">Mission · community · creative practice</p>
+          </div>
+          <div class="filmstrip" aria-label="Personal visual gallery">
+            {
+              galleryMedia.map((media, index) => (
+                <button
+                  class:list={['filmstrip__item', `filmstrip__item--${index + 1}`, 'reveal-up']}
+                  type="button"
+                  data-lightbox-item
+                  data-lightbox-label={media.alt}
+                  data-lightbox-src={media.storagePath}
+                  aria-label={`Open ${media.title}`}
+                >
+                  <MediaFrame media={media} />
+                  <span>{String(index + 1).padStart(2, '0')}</span>
+                </button>
+              ))
+            }
+          </div>
+        </section>
+
+        <section class="chapter sequence-chapter chapter--wide" id="sequences" data-chapter="sequences" data-chapter-index="06">
+          <div class="chapter-index">
+            <span>{chapters[5][0]}</span>
+            <span>{chapters[5][1]} / Image studies</span>
+            <span>Detail view</span>
+          </div>
+          <div class="sequence-chapter__title">
+            <p class="eyebrow">Inside the work</p>
+            <h2 class="section-title">Process is<br /><em>part of the story.</em></h2>
+          </div>
+          <div class="sequence-line">
+            {
+              projects.slice(0, 3).map((project, projectIndex) => (
+                <article class="sequence-study reveal-up">
+                  <div class="sequence-study__meta">
+                    <span>{String(projectIndex + 1).padStart(2, '0')}</span>
+                    <h3>{project.title}</h3>
+                    <span>{project.role}</span>
+                  </div>
+                  <div class="sequence-study__images">
+                    {project.media.slice(0, 2).map((media) => <MediaFrame media={media} />)}
+                  </div>
+                </article>
+              ))
+            }
+          </div>
+        </section>
+
+        <section class="chapter about-chapter" id="about" data-chapter="about" data-chapter-index="07">
+          <div class="chapter-index">
+            <span>{chapters[6][0]}</span>
+            <span>{chapters[6][1]} / Profile</span>
+            <span>Verified information only</span>
+          </div>
+          <div class="about-layout">
+            <div>
+              <p class="eyebrow">About / experience</p>
+              <h2 class="section-title reveal">A practice<br />in <em>progress.</em></h2>
+            </div>
+            <div class="editorial-tabs" data-tabs>
+              <div class="editorial-tabs__list" role="tablist" aria-label="About categories">
+                {
+                  Object.keys(aboutPanels).map((key, index) => (
+                    <button
+                      type="button"
+                      role="tab"
+                      id={`tab-${key}`}
+                      aria-controls={`panel-${key}`}
+                      aria-selected={index === 0 ? 'true' : 'false'}
+                      tabindex={index === 0 ? 0 : -1}
+                      data-tab={key}
+                    >
+                      <span>{String(index + 1).padStart(2, '0')}</span>
+                      {key}
+                    </button>
+                  ))
+                }
+              </div>
+              {
+                Object.entries(aboutPanels).map(([key, items], index) => (
+                  <div
+                    role="tabpanel"
+                    id={`panel-${key}`}
+                    aria-labelledby={`tab-${key}`}
+                    hidden={index !== 0}
+                    data-tab-panel={key}
+                  >
+                    {items.map((item) => (
+                      <article class="about-item">
+                        <span>{item.label}</span>
+                        <h3>{item.title}</h3>
+                        <p>{item.detail}</p>
+                      </article>
+                    ))}
+                  </div>
+                ))
+              }
+            </div>
+          </div>
+        </section>
+
+        <section class="chapter testimony-chapter" id="testimony" data-chapter="testimony" data-chapter-index="08">
+          <div class="chapter-index">
+            <span>{chapters[7][0]}</span>
+            <span>{chapters[7][1]} / Bohol, Philippines</span>
+            <span>Nine months of service</span>
+          </div>
+          <div class="testimony-layout">
+            <div class="testimony-copy">
+              <p class="eyebrow">{testimony.label}</p>
+              <h2 class="testimony-title reveal">Sent to serve.<br /><em>Changed by the people I met.</em></h2>
+              <p class="testimony-intro">{testimony.homeIntroduction}</p>
+              <div class="testimony-actions">
+                <a class="button-link" href="/testimony">Read my full testimony <span>→</span></a>
+                <a class="button-link" href="/work/missionary-volunteer">View missionary experience <span>↗</span></a>
+              </div>
+            </div>
+            <figure class="testimony-image">
+              <img
+                src="/images/project3.jpeg"
+                alt="Duvchindorj Onolt during missionary service in Bohol, Philippines"
+                width="1440"
+                height="960"
+                loading="lazy"
+                decoding="async"
+              />
+              <figcaption>Duvchindorj Onolt · 64th Batch Missionary</figcaption>
+            </figure>
+            <div class="testimony-moments" aria-label="Missionary story moments">
+              {testimony.storyMoments.map((moment, index) => (
+                <article>
+                  <span>{String(index + 1).padStart(2, '0')}</span>
+                  <h3>{moment.title}</h3>
+                  <p>{moment.text}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section class="chapter opportunity-chapter" id="opportunities" data-chapter="opportunities" data-chapter-index="09">
+          <div class="chapter-index">
+            <span>{chapters[8][0]}</span>
+            <span>{chapters[8][1]} / What comes next</span>
+            <span>Current direction</span>
+          </div>
+          <div class="opportunity-layout">
+            <div>
+              <p class="eyebrow">Currently exploring</p>
+              <h2 class="section-title reveal">The next<br /><em>chapter.</em></h2>
+            </div>
+            <ol class="opportunity-list">
+              {
+                opportunityTopics.map((topic, index) => (
+                  <li>
+                    <span>{String(index + 1).padStart(2, '0')}</span>
+                    <strong>{topic}</strong>
+                  </li>
+                ))
+              }
+            </ol>
+          </div>
+        </section>
+
+        <section class="chapter contact-chapter" id="contact" data-chapter="contact" data-chapter-index="10">
+          <div class="chapter-index">
+            <span>{chapters[9][0]}</span>
+            <span>{chapters[9][1]} / Get in touch</span>
+            <span>{identity.location}</span>
+          </div>
+          <div class="contact-chapter__content">
+            <p class="eyebrow">A new collaboration?</p>
+            <h2 class="contact-title reveal">Let’s build<br /><em>something useful.</em></h2>
+            <div class="contact-actions">
+              <button class="button" type="button" data-copy-email={identity.email}>
+                <span>{identity.email}</span><span>Copy</span>
+              </button>
+              <a class="button-link" href={`mailto:${identity.email}`}>Email me <span>↗</span></a>
+              {identity.linkedin && <a class="button-link" href={identity.linkedin}>LinkedIn <span>↗</span></a>}
+              {identity.github && <a class="button-link" href={identity.github}>GitHub <span>↗</span></a>}
+              {identity.resumeUrl && <a class="button-link" href={identity.resumeUrl}>Resume <span>↓</span></a>}
+            </div>
+          </div>
+          <footer class="contact-footer">
+            <span>© {new Date().getFullYear()} {identity.name}</span>
+            <span>{identity.location}</span>
+            <a href="#hero" data-chapter-link="hero">Back to start ↑</a>
+          </footer>
+          <span class="contact-chapter__mark" aria-hidden="true">10</span>
+        </section>
+      </div>
+    </div>
+
+    <dialog class="lightbox" data-lightbox aria-label="Image preview">
+      <button type="button" class="lightbox__close" data-lightbox-close>Close</button>
+      <div class="lightbox__stage" data-lightbox-stage>
+        <img data-lightbox-image src="" alt="" width="1440" height="960" />
+        <span class="lightbox__caption" data-lightbox-title>Image preview</span>
+      </div>
+      <div class="lightbox__controls">
+        <button type="button" data-lightbox-prev aria-label="Previous image">←</button>
+        <span data-lightbox-count>01 / 06</span>
+        <button type="button" data-lightbox-next aria-label="Next image">→</button>
+      </div>
+    </dialog>
+  </main>
+</BaseLayout>
+
+<style>
+  .story-progress {
+    position: fixed;
+    z-index: 820;
+    right: var(--gutter);
+    bottom: 1.25rem;
+    width: min(16rem, 36vw);
+    height: 1px;
+    overflow: hidden;
+    background: var(--line);
+  }
+
+  .story-progress span {
+    display: block;
+    width: 100%;
+    height: 100%;
+    transform: scaleX(0);
+    transform-origin: left;
+    background: var(--accent);
+  }
+
+  .hero {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    padding-top: var(--nav-height);
+    background: var(--ink);
+  }
+
+  .hero__visual {
+    position: absolute;
+    z-index: 0;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .hero__visual::after {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(90deg, rgba(11, 11, 11, 0.25), rgba(11, 11, 11, 0.08) 50%, rgba(11, 11, 11, 0.7)),
+      linear-gradient(0deg, rgba(11, 11, 11, 0.85), transparent 45%);
+    content: "";
+  }
+
+  .hero__fallback {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(circle at 72% 42%, rgba(255, 77, 24, 0.9), transparent 10%),
+      radial-gradient(circle at 66% 52%, rgba(87, 48, 32, 0.9), transparent 24%),
+      conic-gradient(from 120deg at 72% 48%, #151515, #35302c, #b53d1c, #111 42%, #232223 70%, #151515);
+    filter: saturate(0.85);
+  }
+
+  .hero canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    transition: opacity 1.2s var(--ease-out);
+  }
+
+  .hero canvas.is-ready {
+    opacity: 1;
+  }
+
+  .hero__topline,
+  .hero__content,
+  .hero__footer,
+  .hero__edition {
+    position: relative;
+    z-index: 1;
+  }
+
+  .hero__topline {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.9rem 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .hero__content {
+    align-self: center;
+  }
+
+  .hero__name {
+    margin-top: 1rem;
+    font-family: var(--display);
+    font-size: clamp(5rem, 15vw, 14rem);
+    font-weight: 800;
+    letter-spacing: -0.085em;
+    line-height: 0.74;
+    text-transform: uppercase;
+  }
+
+  .hero__roles {
+    display: flex;
+    gap: 0.8rem;
+    margin-top: clamp(1.4rem, 3vw, 3rem);
+    font-family: var(--serif);
+    font-size: clamp(1.2rem, 2.4vw, 2.8rem);
+  }
+
+  .role-cycle {
+    position: relative;
+    display: inline-grid;
+    min-width: min(56vw, 26rem);
+    height: 1.3em;
+    overflow: hidden;
+    color: var(--accent);
+  }
+
+  .role-cycle > span {
+    grid-area: 1 / 1;
+    transform: translateY(115%);
+    opacity: 0;
+  }
+
+  .role-cycle > span.is-active {
+    transform: translateY(0);
+    opacity: 1;
+  }
+
+  .hero__footer {
+    display: grid;
+    grid-template-columns: 0.8fr 1.6fr 0.7fr;
+    align-items: end;
+    gap: 2rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .hero__footer > div {
+    display: grid;
+    gap: 0.3rem;
+  }
+
+  .hero__label {
+    color: var(--paper-muted);
+    font-size: 0.62rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .hero__footer strong,
+  .hero__footer p {
+    max-width: 40ch;
+    font-size: 0.78rem;
+    font-weight: 500;
+  }
+
+  .scroll-cue {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 44px;
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid var(--paper);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .hero__edition {
+    position: absolute;
+    right: 2.5vw;
+    bottom: -4vw;
+    opacity: 0.08;
+    font-family: var(--display);
+    font-size: 26vw;
+    font-weight: 900;
+    line-height: 1;
+  }
+
+  .gallery-chapter {
+    background: #111;
+  }
+
+  .gallery-chapter__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: end;
+    width: min(92vw, 72rem);
+  }
+
+  .gallery-chapter__note,
+  .profile-note {
+    color: var(--accent);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .gallery-chapter__header .section-title em,
+  .sequence-chapter .section-title em,
+  .about-chapter .section-title em,
+  .opportunity-chapter .section-title em {
+    font-family: var(--serif);
+    font-weight: 400;
+    text-transform: none;
+  }
+
+  .filmstrip {
+    display: flex;
+    align-items: center;
+    gap: clamp(1rem, 2vw, 2rem);
+    margin-top: 2rem;
+    padding-right: 10vw;
+  }
+
+  .filmstrip__item {
+    position: relative;
+    width: clamp(14rem, 24vw, 25rem);
+    flex: 0 0 auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--paper);
+    cursor: pointer;
+  }
+
+  .filmstrip__item:nth-child(even) {
+    width: clamp(19rem, 33vw, 34rem);
+    transform: translateY(2rem);
+  }
+
+  .filmstrip__item > span {
+    display: block;
+    padding-top: 0.5rem;
+    color: var(--paper-muted);
+    font-size: 0.65rem;
+    text-align: left;
+  }
+
+  .intro-chapter {
+    background: var(--paper);
+    color: var(--ink);
+  }
+
+  .intro-chapter .chapter-index {
+    border-color: rgba(11, 11, 11, 0.24);
+    color: rgba(11, 11, 11, 0.62);
+  }
+
+  .intro-chapter__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(18rem, 0.7fr);
+    gap: clamp(2rem, 7vw, 9rem);
+    align-items: start;
+  }
+
+  .intro-chapter__grid .eyebrow {
+    margin-bottom: 2rem;
+  }
+
+  .intro-chapter__aside {
+    display: grid;
+    gap: 2rem;
+    padding-top: 2rem;
+    border-top: 1px solid rgba(11, 11, 11, 0.3);
+  }
+
+  .intro-chapter__aside p {
+    max-width: 34ch;
+  }
+
+  .intro-chapter__aside dl {
+    margin: 0;
+  }
+
+  .intro-chapter__aside dl div {
+    display: grid;
+    grid-template-columns: 6rem 1fr;
+    padding: 0.7rem 0;
+    border-top: 1px solid rgba(11, 11, 11, 0.2);
+    font-size: 0.72rem;
+  }
+
+  .intro-chapter__aside dt {
+    color: rgba(11, 11, 11, 0.55);
+    text-transform: uppercase;
+  }
+
+  .intro-chapter__aside dd {
+    margin: 0;
+  }
+
+  .intro-chapter__mark {
+    position: absolute;
+    right: 1vw;
+    bottom: -16vw;
+    opacity: 0.08;
+    font-family: var(--serif);
+    font-size: 40vw;
+    line-height: 1;
+  }
+
+  .skills-chapter {
+    background: #101010;
+  }
+
+  .skills-layout {
+    display: grid;
+    grid-template-columns: 0.72fr 1.25fr;
+    gap: clamp(2rem, 5vw, 6rem);
+    height: calc(100% - 6rem);
+  }
+
+  .skills-preview {
+    position: relative;
+    min-height: 25rem;
+    overflow: hidden;
+  }
+
+  .skills-preview__panel {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transform: scale(1.06);
+    padding: 1.25rem;
+    opacity: 0;
+    background:
+      repeating-linear-gradient(135deg, transparent 0 2rem, rgba(255, 255, 255, 0.07) 2rem calc(2rem + 1px)),
+      linear-gradient(135deg, var(--accent-soft), #252525);
+    transition:
+      opacity 0.6s var(--ease-out),
+      transform 0.9s var(--ease-out);
+  }
+
+  .skills-preview__panel:nth-child(2) { background: linear-gradient(135deg, #2637a5, #141414); }
+  .skills-preview__panel:nth-child(3) { background: linear-gradient(135deg, #786d60, #1a1a1a); }
+  .skills-preview__panel:nth-child(4) { background: linear-gradient(135deg, #a16c24, #1b1712); }
+
+  .skills-preview__panel.is-active {
+    transform: scale(1);
+    opacity: 1;
+  }
+
+  .skills-preview__panel span {
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .skills-preview__panel strong {
+    align-self: flex-end;
+    opacity: 0.25;
+    font-family: var(--display);
+    font-size: 12rem;
+    line-height: 0.7;
+  }
+
+  .skills-list {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .skill-row {
+    display: grid;
+    grid-template-columns: 3rem 1.3fr 1fr auto;
+    gap: 1rem;
+    align-items: center;
+    width: 100%;
+    min-height: 6.5rem;
+    padding: 0.75rem 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+    background: transparent;
+    color: var(--paper-muted);
+    cursor: pointer;
+    text-align: left;
+    transition: color var(--duration-mid);
+  }
+
+  .skill-row:last-child {
+    border-bottom: 1px solid var(--line);
+  }
+
+  .skill-row.is-active {
+    color: var(--paper);
+  }
+
+  .skill-row > span:first-child {
+    color: var(--accent);
+    font-size: 0.68rem;
+  }
+
+  .skill-row strong {
+    font-family: var(--display);
+    font-size: clamp(1.7rem, 3vw, 3.4rem);
+    letter-spacing: -0.04em;
+    line-height: 0.9;
+    text-transform: uppercase;
+  }
+
+  .skill-row p {
+    max-width: 30ch;
+    font-size: 0.75rem;
+  }
+
+  .work-chapter {
+    background: #0d0d0d;
+  }
+
+  .work-chapter__heading {
+    display: grid;
+    grid-template-columns: 1fr 22rem;
+    gap: 4rem;
+    align-items: end;
+    width: 70rem;
+  }
+
+  .work-chapter__heading .section-title em {
+    font-family: var(--serif);
+    font-weight: 400;
+    text-transform: none;
+  }
+
+  .work-chapter__heading p {
+    color: var(--paper-muted);
+  }
+
+  .project-line {
+    display: flex;
+    align-items: flex-start;
+    gap: clamp(2rem, 4vw, 5rem);
+    margin-top: 2rem;
+    padding-right: 6rem;
+  }
+
+  .sequence-chapter {
+    background: var(--paper);
+    color: var(--ink);
+  }
+
+  .sequence-chapter .chapter-index {
+    border-color: rgba(11, 11, 11, 0.24);
+    color: rgba(11, 11, 11, 0.58);
+  }
+
+  .sequence-chapter__title {
+    width: 46rem;
+    flex: 0 0 auto;
+  }
+
+  .sequence-chapter__title .eyebrow {
+    margin-bottom: 1.5rem;
+  }
+
+  .sequence-line {
+    display: flex;
+    gap: 6rem;
+    align-items: center;
+    margin-top: 2rem;
+  }
+
+  .sequence-study {
+    width: 48rem;
+    flex: 0 0 auto;
+  }
+
+  .sequence-study__meta {
+    display: grid;
+    grid-template-columns: 2.5rem 1fr auto;
+    align-items: baseline;
+    padding: 0.75rem 0;
+    border-top: 1px solid rgba(11, 11, 11, 0.3);
+  }
+
+  .sequence-study__meta h3 {
+    font-family: var(--display);
+    font-size: 2.2rem;
+    letter-spacing: -0.04em;
+    text-transform: uppercase;
+  }
+
+  .sequence-study__meta span {
+    font-size: 0.65rem;
+    text-transform: uppercase;
+  }
+
+  .sequence-study__images {
+    display: grid;
+    grid-template-columns: 1.4fr 0.8fr;
+    gap: 1rem;
+    align-items: end;
+  }
+
+  .about-chapter {
+    background: #111;
+  }
+
+  .about-layout {
+    display: grid;
+    grid-template-columns: minmax(22rem, 0.8fr) minmax(28rem, 1fr);
+    gap: clamp(3rem, 7vw, 8rem);
+  }
+
+  .about-layout .eyebrow {
+    margin-bottom: 2rem;
+  }
+
+  .editorial-tabs__list {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .editorial-tabs__list button {
+    display: grid;
+    gap: 0.35rem;
+    min-height: 4.75rem;
+    padding: 0.7rem;
+    border: 0;
+    border-right: 1px solid var(--line);
+    background: transparent;
+    color: var(--paper-muted);
+    cursor: pointer;
+    font-size: 0.68rem;
+    text-align: left;
+    text-transform: uppercase;
+  }
+
+  .editorial-tabs__list button[aria-selected="true"] {
+    background: var(--accent);
+    color: var(--ink);
+  }
+
+  .editorial-tabs__list button span {
+    font-size: 0.55rem;
+  }
+
+  [role="tabpanel"] {
+    min-height: 20rem;
+  }
+
+  .about-item {
+    display: grid;
+    grid-template-columns: 3rem 1fr;
+    gap: 0.5rem 1rem;
+    padding: 1.5rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .about-item > span {
+    grid-row: span 2;
+    color: var(--accent);
+    font-size: 0.65rem;
+  }
+
+  .about-item h3 {
+    font-family: var(--serif);
+    font-size: clamp(1.5rem, 2.5vw, 2.5rem);
+    font-weight: 400;
+  }
+
+  .about-item p {
+    color: var(--paper-muted);
+  }
+
+  .testimony-chapter {
+    background: #ebe7df;
+    color: var(--ink);
+  }
+
+  .testimony-chapter .chapter-index {
+    border-color: rgba(11, 11, 11, 0.24);
+    color: rgba(11, 11, 11, 0.6);
+  }
+
+  .testimony-layout {
+    display: grid;
+    grid-template-columns: minmax(30rem, 1.1fr) minmax(20rem, 0.72fr);
+    grid-template-rows: 1fr auto;
+    gap: clamp(1.5rem, 3vw, 3rem) clamp(2rem, 5vw, 6rem);
+    height: calc(100% - 7.5rem);
+  }
+
+  .testimony-copy {
+    align-self: center;
+  }
+
+  .testimony-title {
+    max-width: 14ch;
+    margin: 1.2rem 0 1.5rem;
+    font-family: var(--display);
+    font-size: clamp(3rem, 5.4vw, 6.2rem);
+    font-weight: 800;
+    letter-spacing: -0.065em;
+    line-height: 0.84;
+    text-transform: uppercase;
+  }
+
+  .testimony-title em {
+    font-family: var(--serif);
+    font-weight: 400;
+    text-transform: none;
+  }
+
+  .testimony-intro {
+    max-width: 62ch;
+    color: rgba(11, 11, 11, 0.72);
+    font-size: clamp(0.88rem, 1vw, 1.05rem);
+    line-height: 1.65;
+  }
+
+  .testimony-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.7rem;
+    margin-top: 1.5rem;
+  }
+
+  .testimony-chapter .button-link {
+    border-color: rgba(11, 11, 11, 0.38);
+    color: var(--ink);
+  }
+
+  .testimony-image {
+    position: relative;
+    align-self: center;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    background: #c8c1b6;
+  }
+
+  .testimony-image::after {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, transparent 60%, rgba(11, 11, 11, 0.54));
+    content: "";
+    pointer-events: none;
+  }
+
+  .testimony-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 1s var(--ease-out);
+  }
+
+  .testimony-image:hover img {
+    transform: scale(1.025);
+  }
+
+  .testimony-image figcaption {
+    position: absolute;
+    z-index: 1;
+    right: 1rem;
+    bottom: 0.8rem;
+    left: 1rem;
+    color: white;
+    font-size: 0.62rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .testimony-moments {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    border-top: 1px solid rgba(11, 11, 11, 0.26);
+  }
+
+  .testimony-moments article {
+    display: grid;
+    grid-template-columns: 2rem 1fr;
+    gap: 0.4rem 0.8rem;
+    padding: 1rem 1.2rem 0 0;
+    border-right: 1px solid rgba(11, 11, 11, 0.2);
+  }
+
+  .testimony-moments article + article {
+    padding-left: 1.2rem;
+  }
+
+  .testimony-moments article:last-child {
+    border-right: 0;
+  }
+
+  .testimony-moments span {
+    grid-row: span 2;
+    color: #b34b28;
+    font-size: 0.65rem;
+  }
+
+  .testimony-moments h3 {
+    font-family: var(--serif);
+    font-size: clamp(1.1rem, 1.5vw, 1.6rem);
+    font-weight: 400;
+  }
+
+  .testimony-moments p {
+    color: rgba(11, 11, 11, 0.65);
+    font-size: 0.72rem;
+    line-height: 1.55;
+  }
+
+  .opportunity-chapter {
+    background: #151515;
+  }
+
+  .opportunity-layout {
+    display: grid;
+    grid-template-columns: 1fr 0.9fr;
+    gap: 2rem clamp(3rem, 8vw, 10rem);
+  }
+
+  .opportunity-layout .eyebrow {
+    margin-bottom: 2rem;
+  }
+
+  .opportunity-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .opportunity-list li {
+    display: grid;
+    grid-template-columns: 3rem 1fr;
+    gap: 1rem;
+    padding: 1.3rem 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .opportunity-list li:last-child {
+    border-bottom: 1px solid var(--line);
+  }
+
+  .opportunity-list span {
+    color: var(--accent);
+    font-size: 0.68rem;
+  }
+
+  .opportunity-list strong {
+    font-family: var(--serif);
+    font-size: clamp(1.5rem, 2.7vw, 2.8rem);
+    font-weight: 400;
+  }
+
+  .opportunity-layout .placeholder-note {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .contact-chapter {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    background: var(--accent);
+    color: var(--ink);
+  }
+
+  .contact-chapter .chapter-index {
+    border-color: rgba(11, 11, 11, 0.35);
+    color: rgba(11, 11, 11, 0.66);
+  }
+
+  .contact-chapter .chapter-index span:first-child {
+    color: var(--ink);
+  }
+
+  .contact-chapter__content {
+    align-self: center;
+  }
+
+  .contact-title {
+    margin: 1rem 0 2rem;
+    font-family: var(--display);
+    font-size: clamp(4rem, 11vw, 11rem);
+    font-weight: 800;
+    letter-spacing: -0.08em;
+    line-height: 0.75;
+    text-transform: uppercase;
+  }
+
+  .contact-title em {
+    font-family: var(--serif);
+    font-weight: 400;
+    text-transform: none;
+  }
+
+  .contact-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .contact-chapter .button,
+  .contact-chapter .button-link {
+    border-color: rgba(11, 11, 11, 0.5);
+    color: var(--ink);
+  }
+
+  .contact-chapter .button:not([disabled]):hover,
+  .contact-chapter .button-link:hover {
+    background: var(--ink);
+    color: var(--accent);
+  }
+
+  .contact-footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid rgba(11, 11, 11, 0.4);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .contact-chapter__mark {
+    position: absolute;
+    right: -2vw;
+    bottom: -7vw;
+    opacity: 0.1;
+    font-family: var(--display);
+    font-size: 24vw;
+    font-weight: 900;
+    line-height: 1;
+    pointer-events: none;
+  }
+
+  .lightbox {
+    width: min(94vw, 78rem);
+    max-width: none;
+    height: min(90svh, 54rem);
+    max-height: none;
+    padding: 1rem;
+    border: 1px solid var(--line-strong);
+    background: #0f0f0f;
+    color: var(--paper);
+  }
+
+  .lightbox::backdrop {
+    background: rgba(0, 0, 0, 0.84);
+    backdrop-filter: blur(12px);
+  }
+
+  .lightbox__close {
+    position: absolute;
+    z-index: 2;
+    top: 1rem;
+    right: 1rem;
+    min-width: 4rem;
+    min-height: 44px;
+    border: 1px solid var(--line);
+    background: var(--ink);
+    color: var(--paper);
+    cursor: pointer;
+  }
+
+  .lightbox__stage {
+    position: relative;
+    height: calc(100% - 3.5rem);
+    overflow: hidden;
+    background: #272727;
+  }
+
+  .lightbox__stage > img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .lightbox__caption {
+    position: absolute;
+    right: 1rem;
+    bottom: 1rem;
+    left: 1rem;
+    padding: 0.65rem 0.8rem;
+    background: rgba(11, 11, 11, 0.84);
+    color: var(--paper);
+    font-size: 0.7rem;
+  }
+
+  .lightbox__controls {
+    display: grid;
+    grid-template-columns: 44px 1fr 44px;
+    align-items: center;
+    min-height: 3.5rem;
+    text-align: center;
+  }
+
+  .lightbox__controls button {
+    min-width: 44px;
+    min-height: 44px;
+    border: 0;
+    background: transparent;
+    color: var(--paper);
+    cursor: pointer;
+  }
+
+  @media (min-width: 960px) {
+    .story-shell.horizontal-active .filmstrip,
+    .story-shell.horizontal-active .project-line,
+    .story-shell.horizontal-active .sequence-line {
+      height: calc(100svh - 17rem);
+    }
+
+    .story-shell.horizontal-active .gallery-chapter,
+    .story-shell.horizontal-active .work-chapter,
+    .story-shell.horizontal-active .sequence-chapter {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      grid-template-rows: auto auto 1fr;
+      column-gap: 5rem;
+    }
+
+    .story-shell.horizontal-active .gallery-chapter .chapter-index,
+    .story-shell.horizontal-active .work-chapter .chapter-index,
+    .story-shell.horizontal-active .sequence-chapter .chapter-index {
+      grid-column: 1 / -1;
+    }
+
+    .story-shell.horizontal-active .filmstrip,
+    .story-shell.horizontal-active .project-line,
+    .story-shell.horizontal-active .sequence-line {
+      grid-column: 2;
+      grid-row: 2 / 4;
+      margin-top: 0;
+    }
+  }
+
+  @media (max-width: 959px) {
+    .story-progress {
+      right: 1rem;
+      bottom: 0.75rem;
+      width: 30vw;
+    }
+
+    .hero {
+      min-height: 100svh;
+    }
+
+    .hero__footer {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .hero__footer .scroll-cue {
+      grid-column: 1 / -1;
+    }
+
+    .gallery-chapter__header,
+    .work-chapter__heading {
+      display: grid;
+      width: auto;
+      gap: 1.5rem;
+    }
+
+    .filmstrip,
+    .project-line,
+    .sequence-line {
+      width: calc(100% + 2 * var(--gutter));
+      margin-right: calc(-1 * var(--gutter));
+      margin-left: calc(-1 * var(--gutter));
+      padding: 0 var(--gutter) 1.5rem;
+      overflow-x: auto;
+      overscroll-behavior-inline: contain;
+      scroll-snap-type: x mandatory;
+      scrollbar-width: thin;
+    }
+
+    .filmstrip__item,
+    .project-card,
+    .sequence-study {
+      scroll-snap-align: start;
+    }
+
+    .filmstrip__item:nth-child(even) {
+      transform: none;
+    }
+
+    .intro-chapter__grid,
+    .skills-layout,
+    .about-layout,
+    .testimony-layout,
+    .opportunity-layout {
+      grid-template-columns: 1fr;
+    }
+
+    .skills-preview {
+      min-height: 55vw;
+    }
+
+    .skill-row {
+      grid-template-columns: 2.5rem 1fr auto;
+      min-height: 7rem;
+    }
+
+    .skill-row p {
+      grid-column: 2 / -1;
+    }
+
+    .sequence-line {
+      gap: 1.25rem;
+    }
+
+    .sequence-chapter__title {
+      width: auto;
+    }
+
+    .sequence-study {
+      width: min(88vw, 44rem);
+    }
+
+    .testimony-layout {
+      grid-template-rows: auto;
+      height: auto;
+    }
+
+    .testimony-image {
+      width: min(100%, 42rem);
+    }
+
+    .testimony-moments {
+      grid-column: auto;
+    }
+
+    .opportunity-layout .placeholder-note {
+      grid-column: auto;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .hero__topline span:first-child {
+      display: none;
+    }
+
+    .hero__topline {
+      justify-content: flex-end;
+    }
+
+    .hero__name {
+      font-size: clamp(4.8rem, 25vw, 7.5rem);
+      overflow-wrap: anywhere;
+    }
+
+    .hero__roles {
+      display: grid;
+      gap: 0.2rem;
+    }
+
+    .role-cycle {
+      min-width: 100%;
+    }
+
+    .hero__footer {
+      grid-template-columns: 1fr;
+      gap: 0.75rem;
+    }
+
+    .hero__footer > div:nth-child(2) {
+      display: none;
+    }
+
+    .intro-chapter__aside dl div {
+      grid-template-columns: 5.5rem 1fr;
+    }
+
+    .skill-row {
+      grid-template-columns: 2.2rem 1fr auto;
+    }
+
+    .editorial-tabs__list {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .editorial-tabs__list button {
+      border-bottom: 1px solid var(--line);
+    }
+
+    .testimony-title {
+      font-size: clamp(3rem, 14vw, 5.4rem);
+    }
+
+    .testimony-moments {
+      grid-template-columns: 1fr;
+    }
+
+    .testimony-moments article,
+    .testimony-moments article + article {
+      padding: 1rem 0;
+      border-right: 0;
+      border-bottom: 1px solid rgba(11, 11, 11, 0.2);
+    }
+
+    .sequence-study__images {
+      grid-template-columns: 1fr;
+    }
+
+    .contact-footer {
+      flex-wrap: wrap;
+    }
+  }
+
+  /* Vertical editorial system: normal page flow with one horizontal work passage. */
+  :global(.site-nav) {
+    top: 0.8rem;
+    right: 0.8rem;
+    left: 0.8rem;
+    width: auto;
+    min-height: 3.6rem;
+    padding: 0.55rem 1rem;
+    border: 1px solid rgba(240, 233, 220, 0.12);
+    border-radius: 999px;
+    background: rgba(7, 9, 12, 0.76);
+    backdrop-filter: blur(18px);
+  }
+
+  .story-shell,
+  .story-track {
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  .story-track {
+    display: block;
+  }
+
+  .chapter {
+    width: 100%;
+    min-height: 100svh;
+    border-right: 0;
+  }
+
+  .hero {
+    min-height: max(100svh, 42rem);
+    padding: calc(var(--nav-height) + 1.5rem) clamp(1rem, 6vw, 6.8rem) 2.3rem;
+    background: #080b0f;
+    color: #f0e9dc;
+    isolation: isolate;
+  }
+
+  .hero__visual {
+    background:
+      radial-gradient(circle at 82% 34%, rgba(240, 99, 35, 0.12), transparent 27%),
+      #080b0f;
+  }
+
+  .hero__visual::after {
+    background:
+      linear-gradient(90deg, rgba(8, 11, 15, 0.08), transparent 54%, rgba(8, 11, 15, 0.08)),
+      linear-gradient(0deg, rgba(8, 11, 15, 0.55), transparent 32%);
+  }
+
+  .hero__grid {
+    position: absolute;
+    inset: 0;
+    opacity: 0.5;
+    background-image:
+      linear-gradient(rgba(240, 233, 220, 0.13) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(240, 233, 220, 0.13) 1px, transparent 1px);
+    background-size: 7.1vw 13.2vh;
+    mask-image: linear-gradient(90deg, transparent 0, black 34%, black 100%);
+  }
+
+  .hero__glow {
+    position: absolute;
+    top: 22%;
+    right: -5%;
+    width: min(42vw, 47rem);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(circle at 44% 48%, #ff7a31 0 12%, #b94416 35%, rgba(112, 40, 13, 0.15) 67%, transparent 72%);
+    filter: blur(2px);
+    opacity: 0.96;
+    will-change: transform;
+  }
+
+  .hero__arc {
+    position: absolute;
+    right: -8vw;
+    bottom: -31vw;
+    width: 63vw;
+    aspect-ratio: 1;
+    border: 1px solid rgba(240, 233, 220, 0.78);
+    border-radius: 50%;
+  }
+
+  .hero__block {
+    position: absolute;
+    bottom: -5%;
+  }
+
+  .hero__block--navy {
+    right: 9%;
+    width: 23%;
+    height: 45%;
+    background: #07162f;
+  }
+
+  .hero__block--paper {
+    right: -5%;
+    bottom: 27%;
+    width: 23%;
+    height: 29%;
+    background:
+      radial-gradient(circle at 20% 30%, rgba(255, 255, 255, 0.45), transparent 30%),
+      #eee7db;
+  }
+
+  .hero__diagonal {
+    position: absolute;
+    right: 5.6%;
+    bottom: -3%;
+    width: 21%;
+    height: 37%;
+    background: #eee7db;
+    clip-path: polygon(0 0, 100% 100%, 100% 0);
+  }
+
+  .hero__dots {
+    position: absolute;
+    width: 5.5rem;
+    height: 4rem;
+    opacity: 0.8;
+    background-image: radial-gradient(circle, #f0e9dc 1.2px, transparent 1.5px);
+    background-size: 1rem 1rem;
+  }
+
+  .hero__dots--top {
+    top: 8%;
+    right: 3%;
+  }
+
+  .hero__dots--bottom {
+    bottom: 4%;
+    left: 1.5%;
+    background-image: radial-gradient(circle, #f26425 1.2px, transparent 1.5px);
+  }
+
+  .hero__topline {
+    padding: 0.7rem 0;
+    border-color: rgba(240, 233, 220, 0.18);
+    color: rgba(240, 233, 220, 0.62);
+  }
+
+  .hero__content {
+    align-self: center;
+    width: min(68vw, 70rem);
+    padding-top: 1rem;
+  }
+
+  .hero__name {
+    display: grid;
+    margin: 0;
+    color: #f0e9dc;
+    font-size: clamp(5.8rem, 11.2vw, 13rem);
+    letter-spacing: -0.075em;
+    line-height: 0.76;
+  }
+
+  .hero__name-line {
+    display: block;
+    width: max-content;
+    max-width: 100%;
+    white-space: nowrap;
+    will-change: transform;
+  }
+
+  .hero__profession {
+    margin-top: clamp(1.4rem, 3.2vh, 2.6rem);
+    color: #f26425;
+    font-size: clamp(1.05rem, 2.15vw, 2.65rem);
+    font-weight: 600;
+    letter-spacing: 0.22em;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+
+  .hero__rule {
+    display: flex;
+    align-items: center;
+    width: min(31rem, 55vw);
+    height: 1px;
+    margin-top: clamp(1.5rem, 3vh, 2.6rem);
+    background: rgba(240, 233, 220, 0.24);
+  }
+
+  .hero__rule span {
+    width: 2.1rem;
+    height: 3px;
+    background: #f26425;
+  }
+
+  .hero__portfolio {
+    margin-top: clamp(1.4rem, 2.8vh, 2.3rem);
+    font-size: clamp(0.85rem, 1.35vw, 1.35rem);
+    font-weight: 600;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+  }
+
+  .hero__portfolio strong {
+    color: #f26425;
+    font-weight: inherit;
+  }
+
+  .hero__footer {
+    grid-template-columns: 1fr 1fr minmax(12rem, 0.7fr);
+    border-color: rgba(240, 233, 220, 0.22);
+  }
+
+  .hero__footer strong,
+  .hero__footer p {
+    color: rgba(240, 233, 220, 0.76);
+  }
+
+  .discipline-marquee {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    overflow: hidden;
+    border-top: 1px solid #080b0f;
+    border-bottom: 1px solid #080b0f;
+    background: #f0e9dc;
+    color: #080b0f;
+  }
+
+  .discipline-marquee__track {
+    display: flex;
+    width: max-content;
+    animation: discipline-marquee 24s linear infinite;
+  }
+
+  .discipline-marquee span {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    padding: 1.4rem 1.2rem;
+    font-family: var(--display);
+    font-size: clamp(2.2rem, 4vw, 4.8rem);
+    letter-spacing: -0.045em;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .discipline-marquee i {
+    color: #f26425;
+    font-family: var(--serif);
+    font-style: normal;
+  }
+
+  @keyframes discipline-marquee {
+    to { transform: translateX(-50%); }
+  }
+
+  .intro-chapter {
+    min-height: 120svh;
+    padding-top: clamp(7rem, 12vw, 12rem);
+    padding-bottom: clamp(7rem, 12vw, 12rem);
+  }
+
+  .intro-chapter__grid {
+    grid-template-columns: minmax(22rem, 0.95fr) minmax(25rem, 1.05fr);
+    align-items: start;
+  }
+
+  .intro-chapter__heading {
+    position: sticky;
+    top: 7rem;
+  }
+
+  .intro-chapter .body-large {
+    max-width: 21ch;
+    font-size: clamp(2.6rem, 5vw, 6.2rem);
+    letter-spacing: -0.04em;
+    line-height: 0.98;
+  }
+
+  .intro-chapter__aside {
+    margin-top: 24vh;
+    padding: 2rem;
+    border: 1px solid rgba(11, 11, 11, 0.24);
+    background:
+      radial-gradient(circle, rgba(11, 11, 11, 0.12) 1px, transparent 1px),
+      rgba(255, 255, 255, 0.18);
+    background-size: 1rem 1rem;
+  }
+
+  .reveal-up {
+    will-change: transform, opacity;
+  }
+
+  .work-chapter {
+    min-height: 100svh;
+    padding-top: calc(var(--nav-height) + 1.4rem);
+    overflow: hidden;
+    background:
+      linear-gradient(rgba(240, 233, 220, 0.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(240, 233, 220, 0.06) 1px, transparent 1px),
+      #090b0f;
+    background-size: 6rem 6rem;
+  }
+
+  .work-chapter__heading {
+    width: min(72rem, 88vw);
+  }
+
+  .project-line {
+    width: max-content;
+    margin-top: clamp(1.4rem, 3vh, 2.5rem);
+    padding-right: 8vw;
+    overflow: visible;
+    will-change: transform;
+  }
+
+  .project-card {
+    width: min(58vw, 36rem);
+  }
+
+  :global(.project-card .media-frame) {
+    aspect-ratio: 1.52 !important;
+    max-height: 43svh;
+  }
+
+  .gallery-chapter {
+    min-height: 115svh;
+    padding-top: clamp(7rem, 11vw, 11rem);
+    padding-bottom: clamp(7rem, 11vw, 11rem);
+  }
+
+  .gallery-chapter__header {
+    width: min(100%, 78rem);
+  }
+
+  .filmstrip {
+    width: calc(100% + var(--gutter));
+    margin-top: clamp(3rem, 6vw, 6rem);
+    padding: 1rem var(--gutter) 2rem 0;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+  }
+
+  .filmstrip__item {
+    scroll-snap-align: start;
+  }
+
+  .sequence-chapter {
+    min-height: auto;
+    padding-top: clamp(7rem, 11vw, 11rem);
+    padding-bottom: clamp(7rem, 11vw, 11rem);
+  }
+
+  .sequence-chapter__title {
+    width: auto;
+    margin-bottom: clamp(3rem, 7vw, 7rem);
+  }
+
+  .sequence-line {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(1.2rem, 2vw, 2.5rem);
+    margin-top: 0;
+  }
+
+  .sequence-study {
+    width: auto;
+  }
+
+  .sequence-study:nth-child(2) {
+    transform: translateY(7rem);
+  }
+
+  .sequence-study__meta {
+    grid-template-columns: 2rem 1fr;
+  }
+
+  .sequence-study__meta > span:last-child {
+    grid-column: 2;
+    color: rgba(11, 11, 11, 0.6);
+  }
+
+  .sequence-study__images {
+    grid-template-columns: 1fr;
+  }
+
+  .sequence-study__images :global(.media-frame:nth-child(2)) {
+    display: none;
+  }
+
+  .about-chapter,
+  .testimony-chapter,
+  .opportunity-chapter {
+    padding-top: clamp(7rem, 10vw, 10rem);
+    padding-bottom: clamp(7rem, 10vw, 10rem);
+  }
+
+  @media (max-width: 959px) {
+    :global(.site-nav) {
+      top: 0.5rem;
+      right: 0.5rem;
+      left: 0.5rem;
+      min-height: 3.4rem;
+    }
+
+    .hero {
+      min-height: 100svh;
+      padding: calc(var(--nav-height) + 1.25rem) 1rem 1.2rem;
+    }
+
+    .hero__content {
+      width: 100%;
+    }
+
+    .hero__name {
+      font-size: clamp(3.35rem, 15.2vw, 7rem);
+      line-height: 0.8;
+    }
+
+    .hero__profession {
+      max-width: 20ch;
+      font-size: clamp(0.84rem, 3.4vw, 1.35rem);
+      line-height: 1.25;
+    }
+
+    .hero__glow {
+      top: 20%;
+      right: -42%;
+      width: 100vw;
+      opacity: 0.72;
+    }
+
+    .hero__block--navy {
+      right: 3%;
+      width: 40%;
+      height: 30%;
+    }
+
+    .hero__block--paper {
+      right: -20%;
+      bottom: 18%;
+      width: 44%;
+      height: 23%;
+    }
+
+    .hero__diagonal {
+      right: -2%;
+      width: 35%;
+      height: 27%;
+    }
+
+    .hero__arc {
+      right: -45%;
+      bottom: -18%;
+      width: 120vw;
+    }
+
+    .hero__dots--top {
+      top: 12%;
+    }
+
+    .hero__footer {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .hero__footer .scroll-cue {
+      grid-column: 1 / -1;
+    }
+
+    .intro-chapter {
+      min-height: auto;
+    }
+
+    .intro-chapter__grid {
+      grid-template-columns: 1fr;
+    }
+
+    .intro-chapter__heading {
+      position: static;
+    }
+
+    .intro-chapter__aside {
+      margin-top: 2rem;
+    }
+
+    .work-chapter {
+      min-height: auto;
+      overflow: clip;
+    }
+
+    .work-chapter__heading {
+      grid-template-columns: 1fr;
+    }
+
+    .project-line {
+      width: calc(100% + 2 * var(--gutter));
+      overflow-x: auto;
+      will-change: auto;
+    }
+
+    .project-card {
+      width: min(84vw, 33rem);
+    }
+
+    .sequence-line {
+      display: flex;
+    }
+
+    .sequence-study,
+    .sequence-study:nth-child(2) {
+      width: min(84vw, 32rem);
+      transform: none;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .hero__topline {
+      padding-top: 0.3rem;
+    }
+
+    .hero__name {
+      font-size: clamp(3.1rem, 15vw, 5rem);
+    }
+
+    .hero__profession {
+      letter-spacing: 0.16em;
+    }
+
+    .hero__rule {
+      width: 72%;
+    }
+
+    .hero__portfolio {
+      font-size: 0.72rem;
+      letter-spacing: 0.2em;
+    }
+
+    .hero__footer {
+      grid-template-columns: 1fr;
+    }
+
+    .hero__footer > div:nth-child(2) {
+      display: none;
+    }
+
+    .discipline-marquee span {
+      padding-block: 1rem;
+      font-size: 2rem;
+    }
+
+    .intro-chapter .body-large {
+      font-size: clamp(2.4rem, 12vw, 4.2rem);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .discipline-marquee__track {
+      animation: none;
+    }
+
+    [data-hero-line],
+    [data-hero-detail],
+    .reveal-up {
+      transform: none !important;
+      opacity: 1 !important;
+    }
+  }
+</style>
